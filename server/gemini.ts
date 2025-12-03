@@ -1,0 +1,172 @@
+import { GoogleGenAI } from "@google/genai";
+import * as fs from "fs";
+import * as path from "path";
+import type { Character } from "@shared/schema";
+
+const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY || "" });
+
+export interface ExtractedCharacter {
+  name: string;
+  description: string;
+  appearance: string;
+  imagePrompt: string;
+}
+
+export async function analyzeScriptAndExtractCharacters(script: string): Promise<ExtractedCharacter[]> {
+  const systemPrompt = `You are an expert script analyzer. Analyze the given script and extract all characters.
+For each character, provide:
+1. name: The character's name
+2. description: A brief description of their role and personality
+3. appearance: Detailed physical appearance description based on context clues in the script
+4. imagePrompt: A detailed image generation prompt for creating a consistent character portrait
+
+Respond with JSON array in this format:
+[{"name": "string", "description": "string", "appearance": "string", "imagePrompt": "string"}]
+
+Make the imagePrompt very detailed for AI image generation, including:
+- Physical features (age, build, hair color/style, eye color, skin tone)
+- Clothing style appropriate to the character
+- Expression and pose
+- Art style: realistic portrait photography style
+- Lighting and background suggestions`;
+
+  try {
+    const response = await ai.models.generateContent({
+      model: "gemini-2.5-flash",
+      config: {
+        systemInstruction: systemPrompt,
+        responseMimeType: "application/json",
+        responseSchema: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              name: { type: "string" },
+              description: { type: "string" },
+              appearance: { type: "string" },
+              imagePrompt: { type: "string" },
+            },
+            required: ["name", "description", "appearance", "imagePrompt"],
+          },
+        },
+      },
+      contents: `다음 스크립트를 분석하고 모든 등장인물을 추출해주세요:\n\n${script}`,
+    });
+
+    const rawJson = response.text;
+    if (rawJson) {
+      return JSON.parse(rawJson);
+    }
+    throw new Error("Empty response from model");
+  } catch (error) {
+    console.error("Failed to analyze script:", error);
+    throw new Error(`스크립트 분석 실패: ${error}`);
+  }
+}
+
+export async function generateSceneImagePrompt(
+  script: string,
+  characters: Character[]
+): Promise<{ prompt: string; characterIds: string[] }> {
+  const characterDescriptions = characters
+    .map((c) => `- ${c.name}: ${c.appearance}`)
+    .join("\n");
+
+  const systemPrompt = `You are an expert at creating image generation prompts for scenes.
+Given a script segment and character descriptions, create a detailed image prompt that:
+1. Captures the scene's action and mood
+2. Maintains consistency with the provided character descriptions
+3. Includes composition, lighting, and style details
+
+Available characters:
+${characterDescriptions}
+
+Respond with JSON:
+{"prompt": "detailed image generation prompt", "characterNames": ["names of characters appearing in this scene"]}
+
+The prompt should be highly detailed for AI image generation, including:
+- Scene setting and environment
+- Character positions and actions
+- Lighting and atmosphere
+- Camera angle and composition
+- Art style: cinematic, realistic`;
+
+  try {
+    const response = await ai.models.generateContent({
+      model: "gemini-2.5-flash",
+      config: {
+        systemInstruction: systemPrompt,
+        responseMimeType: "application/json",
+        responseSchema: {
+          type: "object",
+          properties: {
+            prompt: { type: "string" },
+            characterNames: {
+              type: "array",
+              items: { type: "string" },
+            },
+          },
+          required: ["prompt", "characterNames"],
+        },
+      },
+      contents: `다음 장면에 대한 이미지 프롬프트를 생성해주세요:\n\n${script}`,
+    });
+
+    const rawJson = response.text;
+    if (rawJson) {
+      const result = JSON.parse(rawJson);
+      const characterIds = characters
+        .filter((c) => result.characterNames.includes(c.name))
+        .map((c) => c.id);
+      return { prompt: result.prompt, characterIds };
+    }
+    throw new Error("Empty response from model");
+  } catch (error) {
+    console.error("Failed to generate scene prompt:", error);
+    throw new Error(`장면 프롬프트 생성 실패: ${error}`);
+  }
+}
+
+export type AspectRatio = "1:1" | "16:9" | "9:16" | "4:3" | "3:4";
+
+export async function generateImage(prompt: string, aspectRatio: AspectRatio = "1:1"): Promise<string> {
+  try {
+    const aspectRatioPrompt = `Generate an image with ${aspectRatio} aspect ratio. ${prompt}`;
+    
+    const response = await ai.models.generateContent({
+      model: "gemini-2.5-flash-image",
+      contents: aspectRatioPrompt,
+    });
+
+    const candidates = response.candidates;
+    if (!candidates || candidates.length === 0) {
+      throw new Error("No candidates in response");
+    }
+
+    const content = candidates[0].content;
+    if (!content || !content.parts) {
+      throw new Error("No content in response");
+    }
+
+    for (const part of content.parts) {
+      if (part.inlineData && part.inlineData.data) {
+        const imageData = Buffer.from(part.inlineData.data, "base64");
+        const fileName = `generated_${Date.now()}_${Math.random().toString(36).substr(2, 9)}.png`;
+        const uploadsDir = path.join(process.cwd(), "uploads");
+        
+        if (!fs.existsSync(uploadsDir)) {
+          fs.mkdirSync(uploadsDir, { recursive: true });
+        }
+        
+        const filePath = path.join(uploadsDir, fileName);
+        fs.writeFileSync(filePath, imageData);
+        return `/uploads/${fileName}`;
+      }
+    }
+    
+    throw new Error("No image data in response");
+  } catch (error) {
+    console.error("Failed to generate image:", error);
+    throw new Error(`이미지 생성 실패: ${error}`);
+  }
+}

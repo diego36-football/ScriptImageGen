@@ -1,0 +1,1043 @@
+import { useState } from "react";
+import { useMutation } from "@tanstack/react-query";
+import { apiRequest } from "@/lib/queryClient";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Textarea } from "@/components/ui/textarea";
+import { Badge } from "@/components/ui/badge";
+import { Progress } from "@/components/ui/progress";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogTrigger } from "@/components/ui/dialog";
+import { useToast } from "@/hooks/use-toast";
+import { ThemeToggle } from "@/components/theme-toggle";
+import { 
+  Users, 
+  Film, 
+  Sparkles, 
+  Loader2, 
+  Download,
+  ChevronRight,
+  ImageIcon,
+  CheckCircle2,
+  Clock,
+  AlertCircle,
+  User,
+  Pencil,
+  RatioIcon
+} from "lucide-react";
+import type { Character, Scene, AspectRatio } from "@shared/schema";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+
+const ASPECT_RATIOS: { value: AspectRatio; label: string }[] = [
+  { value: "1:1", label: "1:1 (정사각형)" },
+  { value: "16:9", label: "16:9 (와이드)" },
+  { value: "9:16", label: "9:16 (세로)" },
+  { value: "4:3", label: "4:3 (표준)" },
+  { value: "3:4", label: "3:4 (세로 표준)" },
+];
+
+function CharacterCard({ 
+  character, 
+  onGenerateImage, 
+  onUpdatePrompt,
+  isGenerating 
+}: {
+  character: Character;
+  onGenerateImage: (aspectRatio: AspectRatio) => void;
+  onUpdatePrompt: (prompt: string) => void;
+  isGenerating: boolean;
+}) {
+  const isCurrentlyGenerating = character.status === "generating";
+  const [aspectRatio, setAspectRatio] = useState<AspectRatio>("1:1");
+  const [editPrompt, setEditPrompt] = useState(character.imagePrompt);
+  const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
+  
+  const getStatusBadge = () => {
+    switch (character.status) {
+      case "pending":
+        return (
+          <Badge variant="secondary" className="gap-1">
+            <Clock className="h-3 w-3" />
+            대기중
+          </Badge>
+        );
+      case "generating":
+        return (
+          <Badge className="gap-1 bg-blue-500/10 text-blue-600 dark:text-blue-400">
+            <Loader2 className="h-3 w-3 animate-spin" />
+            생성중
+          </Badge>
+        );
+      case "completed":
+        return (
+          <Badge className="gap-1 bg-green-500/10 text-green-600 dark:text-green-400">
+            <CheckCircle2 className="h-3 w-3" />
+            완료
+          </Badge>
+        );
+      case "error":
+        return (
+          <Badge variant="destructive" className="gap-1">
+            <AlertCircle className="h-3 w-3" />
+            오류
+          </Badge>
+        );
+      default:
+        return null;
+    }
+  };
+
+  const handleDownload = () => {
+    if (character.generatedImageUrl) {
+      const link = document.createElement("a");
+      link.href = character.generatedImageUrl;
+      link.download = `${character.name}-character.png`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    }
+  };
+
+  const handleSavePrompt = () => {
+    onUpdatePrompt(editPrompt);
+    setIsEditDialogOpen(false);
+  };
+
+  return (
+    <Card className="overflow-hidden" data-testid={`card-character-${character.id}`}>
+      <CardHeader className="pb-3">
+        <div className="flex items-start justify-between gap-2">
+          <div className="flex items-center gap-3">
+            <Avatar className="h-10 w-10">
+              {character.generatedImageUrl ? (
+                <AvatarImage src={character.generatedImageUrl} alt={character.name} />
+              ) : null}
+              <AvatarFallback className="bg-primary/10 text-primary">
+                <User className="h-5 w-5" />
+              </AvatarFallback>
+            </Avatar>
+            <CardTitle className="text-lg" data-testid={`text-character-name-${character.id}`}>
+              {character.name}
+            </CardTitle>
+          </div>
+          {getStatusBadge()}
+        </div>
+      </CardHeader>
+      
+      <CardContent className="space-y-4">
+        <div className="aspect-square relative overflow-hidden rounded-lg border bg-muted/50">
+          {character.generatedImageUrl ? (
+            <img
+              src={character.generatedImageUrl}
+              alt={character.name}
+              className="h-full w-full object-cover"
+              data-testid={`img-character-${character.id}`}
+            />
+          ) : (
+            <div className="flex h-full flex-col items-center justify-center gap-2 text-muted-foreground">
+              <ImageIcon className="h-12 w-12 opacity-50" />
+              <span className="text-sm">이미지 생성 대기중</span>
+            </div>
+          )}
+          {isCurrentlyGenerating && (
+            <div className="absolute inset-0 flex items-center justify-center bg-background/80 backdrop-blur-sm">
+              <div className="flex flex-col items-center gap-2">
+                <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                <span className="text-sm font-medium">이미지 생성중...</span>
+              </div>
+            </div>
+          )}
+        </div>
+        
+        <div className="space-y-2">
+          <div>
+            <h4 className="text-sm font-medium text-muted-foreground">설명</h4>
+            <p className="text-sm line-clamp-2" data-testid={`text-character-desc-${character.id}`}>
+              {character.description}
+            </p>
+          </div>
+          <div>
+            <div className="flex items-center justify-between gap-2 mb-1">
+              <h4 className="text-sm font-medium text-muted-foreground">이미지 프롬프트</h4>
+              <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
+                <DialogTrigger asChild>
+                  <Button 
+                    variant="ghost" 
+                    size="icon" 
+                    className="h-6 w-6"
+                    data-testid={`button-edit-prompt-${character.id}`}
+                  >
+                    <Pencil className="h-3 w-3" />
+                  </Button>
+                </DialogTrigger>
+                <DialogContent className="max-w-2xl">
+                  <DialogHeader>
+                    <DialogTitle>{character.name} - 프롬프트 수정</DialogTitle>
+                  </DialogHeader>
+                  <Textarea
+                    value={editPrompt}
+                    onChange={(e) => setEditPrompt(e.target.value)}
+                    className="min-h-[200px]"
+                    placeholder="이미지 생성 프롬프트를 입력하세요..."
+                    data-testid={`textarea-edit-prompt-${character.id}`}
+                  />
+                  <DialogFooter>
+                    <Button variant="outline" onClick={() => setIsEditDialogOpen(false)}>
+                      취소
+                    </Button>
+                    <Button onClick={handleSavePrompt} data-testid={`button-save-prompt-${character.id}`}>
+                      저장
+                    </Button>
+                  </DialogFooter>
+                </DialogContent>
+              </Dialog>
+            </div>
+            <p className="text-sm line-clamp-3 text-muted-foreground">{character.imagePrompt}</p>
+          </div>
+        </div>
+
+        <div className="space-y-2">
+          <div className="flex items-center gap-2">
+            <RatioIcon className="h-4 w-4 text-muted-foreground" />
+            <Select value={aspectRatio} onValueChange={(v) => setAspectRatio(v as AspectRatio)}>
+              <SelectTrigger className="flex-1" data-testid={`select-aspect-ratio-${character.id}`}>
+                <SelectValue placeholder="비율 선택" />
+              </SelectTrigger>
+              <SelectContent>
+                {ASPECT_RATIOS.map((ratio) => (
+                  <SelectItem key={ratio.value} value={ratio.value}>
+                    {ratio.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+      </CardContent>
+      
+      <div className="p-4 pt-0">
+        {character.status === "completed" ? (
+          <div className="flex gap-2">
+            <Button 
+              variant="outline" 
+              className="flex-1"
+              onClick={handleDownload}
+              data-testid={`button-download-character-${character.id}`}
+            >
+              <Download className="mr-2 h-4 w-4" />
+              다운로드
+            </Button>
+            <Button
+              variant="secondary"
+              className="flex-1"
+              onClick={() => onGenerateImage(aspectRatio)}
+              disabled={isGenerating}
+              data-testid={`button-regenerate-character-${character.id}`}
+            >
+              <ImageIcon className="mr-2 h-4 w-4" />
+              재생성
+            </Button>
+          </div>
+        ) : (
+          <Button
+            className="w-full"
+            onClick={() => onGenerateImage(aspectRatio)}
+            disabled={isCurrentlyGenerating || isGenerating}
+            data-testid={`button-generate-character-${character.id}`}
+          >
+            {isCurrentlyGenerating ? (
+              <>
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                생성중...
+              </>
+            ) : (
+              <>
+                <ImageIcon className="mr-2 h-4 w-4" />
+                이미지 생성
+              </>
+            )}
+          </Button>
+        )}
+      </div>
+    </Card>
+  );
+}
+
+function ScenePanel({
+  scene,
+  characters,
+  onScriptChange,
+  onPromptChange,
+  onGeneratePrompt,
+  onGenerateImage,
+  isGeneratingPrompt,
+  isGeneratingImage,
+}: {
+  scene: Scene;
+  characters: Character[];
+  onScriptChange: (script: string) => void;
+  onPromptChange: (prompt: string) => void;
+  onGeneratePrompt: () => void;
+  onGenerateImage: (aspectRatio: AspectRatio) => void;
+  isGeneratingPrompt: boolean;
+  isGeneratingImage: boolean;
+}) {
+  const isCurrentlyGenerating = scene.status === "generating";
+  const sceneCharacters = characters.filter((c) => scene.characterIds.includes(c.id));
+  const [aspectRatio, setAspectRatio] = useState<AspectRatio>("16:9");
+  const [isEditingPrompt, setIsEditingPrompt] = useState(false);
+  const [editPrompt, setEditPrompt] = useState(scene.imagePrompt || "");
+
+  const getStatusBadge = () => {
+    switch (scene.status) {
+      case "empty":
+        return null;
+      case "pending":
+        return (
+          <Badge variant="secondary" className="gap-1">
+            <Clock className="h-3 w-3" />
+            프롬프트 준비됨
+          </Badge>
+        );
+      case "generating":
+        return (
+          <Badge className="gap-1 bg-blue-500/10 text-blue-600 dark:text-blue-400">
+            <Loader2 className="h-3 w-3 animate-spin" />
+            생성중
+          </Badge>
+        );
+      case "completed":
+        return (
+          <Badge className="gap-1 bg-green-500/10 text-green-600 dark:text-green-400">
+            <CheckCircle2 className="h-3 w-3" />
+            완료
+          </Badge>
+        );
+      case "error":
+        return (
+          <Badge variant="destructive" className="gap-1">
+            <AlertCircle className="h-3 w-3" />
+            오류
+          </Badge>
+        );
+      default:
+        return null;
+    }
+  };
+
+  const handleDownload = () => {
+    if (scene.generatedImageUrl) {
+      const link = document.createElement("a");
+      link.href = scene.generatedImageUrl;
+      link.download = `scene-${scene.index + 1}.png`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    }
+  };
+
+  const handleSavePrompt = () => {
+    onPromptChange(editPrompt);
+    setIsEditingPrompt(false);
+  };
+
+  return (
+    <Card data-testid={`card-scene-${scene.id}`}>
+      <CardHeader className="pb-3">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-3">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-sm font-bold text-primary-foreground">
+              {scene.index + 1}
+            </div>
+            <CardTitle className="text-base">장면 {scene.index + 1}</CardTitle>
+          </div>
+          {getStatusBadge()}
+        </div>
+      </CardHeader>
+      
+      <CardContent className="space-y-4">
+        <div className="grid gap-4 lg:grid-cols-2">
+          <div className="space-y-3">
+            <div>
+              <label className="mb-2 block text-sm font-medium">스크립트</label>
+              <Textarea
+                placeholder="이 장면의 스크립트를 입력하세요..."
+                className="min-h-[120px] resize-none font-mono text-sm"
+                value={scene.script}
+                onChange={(e) => onScriptChange(e.target.value)}
+                data-testid={`textarea-scene-script-${scene.id}`}
+              />
+              <div className="mt-1 flex items-center justify-between gap-2">
+                <span className="text-xs text-muted-foreground">
+                  {scene.script.length.toLocaleString()} 자
+                </span>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={onGeneratePrompt}
+                  disabled={!scene.script.trim() || isGeneratingPrompt}
+                  data-testid={`button-generate-prompt-${scene.id}`}
+                >
+                  {isGeneratingPrompt ? (
+                    <>
+                      <Loader2 className="mr-2 h-3 w-3 animate-spin" />
+                      분석중...
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles className="mr-2 h-3 w-3" />
+                      프롬프트 생성
+                    </>
+                  )}
+                </Button>
+              </div>
+            </div>
+
+            {(scene.imagePrompt || isEditingPrompt) && (
+              <div>
+                <div className="flex items-center justify-between gap-2 mb-2">
+                  <label className="text-sm font-medium">
+                    {isEditingPrompt ? "프롬프트 편집" : "생성된 프롬프트"}
+                  </label>
+                  {!isEditingPrompt && (
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-6 w-6"
+                      onClick={() => {
+                        setEditPrompt(scene.imagePrompt || "");
+                        setIsEditingPrompt(true);
+                      }}
+                      data-testid={`button-edit-scene-prompt-${scene.id}`}
+                    >
+                      <Pencil className="h-3 w-3" />
+                    </Button>
+                  )}
+                </div>
+                {isEditingPrompt ? (
+                  <div className="space-y-2">
+                    <Textarea
+                      value={editPrompt}
+                      onChange={(e) => setEditPrompt(e.target.value)}
+                      className="min-h-[100px]"
+                      placeholder="이미지 프롬프트를 입력하세요..."
+                      data-testid={`textarea-edit-scene-prompt-${scene.id}`}
+                    />
+                    <div className="flex gap-2 justify-end">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setIsEditingPrompt(false)}
+                      >
+                        취소
+                      </Button>
+                      <Button
+                        size="sm"
+                        onClick={handleSavePrompt}
+                        data-testid={`button-save-scene-prompt-${scene.id}`}
+                      >
+                        저장
+                      </Button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="rounded-lg border bg-muted/30 p-3">
+                    <p className="text-sm leading-relaxed" data-testid={`text-scene-prompt-${scene.id}`}>
+                      {scene.imagePrompt}
+                    </p>
+                  </div>
+                )}
+                {!isEditingPrompt && sceneCharacters.length > 0 && (
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    <Users className="h-4 w-4 text-muted-foreground" />
+                    {sceneCharacters.map((char) => (
+                      <Badge key={char.id} variant="secondary" className="text-xs">
+                        {char.name}
+                      </Badge>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          <div className="space-y-3">
+            <div>
+              <label className="mb-2 block text-sm font-medium">생성된 이미지</label>
+              <div className="aspect-video relative overflow-hidden rounded-lg border bg-muted/50">
+                {scene.generatedImageUrl ? (
+                  <img
+                    src={scene.generatedImageUrl}
+                    alt={`장면 ${scene.index + 1}`}
+                    className="h-full w-full object-cover"
+                    data-testid={`img-scene-${scene.id}`}
+                  />
+                ) : (
+                  <div className="flex h-full flex-col items-center justify-center gap-2 text-muted-foreground">
+                    <Film className="h-12 w-12 opacity-50" />
+                    <span className="text-sm">이미지 생성 대기중</span>
+                  </div>
+                )}
+                {isCurrentlyGenerating && (
+                  <div className="absolute inset-0 flex items-center justify-center bg-background/80 backdrop-blur-sm">
+                    <div className="flex flex-col items-center gap-2">
+                      <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                      <span className="text-sm font-medium">이미지 생성중...</span>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <RatioIcon className="h-4 w-4 text-muted-foreground" />
+              <Select value={aspectRatio} onValueChange={(v) => setAspectRatio(v as AspectRatio)}>
+                <SelectTrigger className="flex-1" data-testid={`select-scene-aspect-ratio-${scene.id}`}>
+                  <SelectValue placeholder="비율 선택" />
+                </SelectTrigger>
+                <SelectContent>
+                  {ASPECT_RATIOS.map((ratio) => (
+                    <SelectItem key={ratio.value} value={ratio.value}>
+                      {ratio.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="flex gap-2">
+              {scene.status === "completed" ? (
+                <>
+                  <Button
+                    variant="outline"
+                    className="flex-1"
+                    onClick={handleDownload}
+                    data-testid={`button-download-scene-${scene.id}`}
+                  >
+                    <Download className="mr-2 h-4 w-4" />
+                    다운로드
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    className="flex-1"
+                    onClick={() => onGenerateImage(aspectRatio)}
+                    disabled={isGeneratingImage}
+                    data-testid={`button-regenerate-scene-${scene.id}`}
+                  >
+                    <ImageIcon className="mr-2 h-4 w-4" />
+                    재생성
+                  </Button>
+                </>
+              ) : (
+                <Button
+                  className="flex-1"
+                  onClick={() => onGenerateImage(aspectRatio)}
+                  disabled={!scene.imagePrompt || isCurrentlyGenerating || isGeneratingImage}
+                  data-testid={`button-generate-scene-image-${scene.id}`}
+                >
+                  {isCurrentlyGenerating ? (
+                    <>
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      생성중...
+                    </>
+                  ) : (
+                    <>
+                      <ImageIcon className="mr-2 h-4 w-4" />
+                      이미지 생성
+                    </>
+                  )}
+                </Button>
+              )}
+            </div>
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+function CharacterSidebar({ characters }: { characters: Character[] }) {
+  const completedCharacters = characters.filter((c) => c.status === "completed");
+  
+  return (
+    <Card className="sticky top-24 w-80 shrink-0">
+      <CardHeader className="pb-3">
+        <CardTitle className="flex items-center gap-2 text-base">
+          <Users className="h-4 w-4" />
+          등장인물 참조
+        </CardTitle>
+        <p className="text-sm text-muted-foreground">
+          {completedCharacters.length}/{characters.length}명 이미지 완료
+        </p>
+      </CardHeader>
+      <CardContent className="p-0">
+        <ScrollArea className="h-[calc(100vh-360px)]">
+          <div className="space-y-1 p-4 pt-0">
+            {characters.map((character) => (
+              <div
+                key={character.id}
+                className="flex items-center gap-3 rounded-lg p-2 hover-elevate"
+                data-testid={`sidebar-character-${character.id}`}
+              >
+                <Avatar className="h-12 w-12 shrink-0">
+                  {character.generatedImageUrl ? (
+                    <AvatarImage src={character.generatedImageUrl} alt={character.name} />
+                  ) : null}
+                  <AvatarFallback className="bg-primary/10 text-primary">
+                    <User className="h-5 w-5" />
+                  </AvatarFallback>
+                </Avatar>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2">
+                    <span className="truncate font-medium">{character.name}</span>
+                    {character.status === "completed" && (
+                      <CheckCircle2 className="h-4 w-4 shrink-0 text-green-500" />
+                    )}
+                  </div>
+                  <p className="truncate text-sm text-muted-foreground">
+                    {character.description}
+                  </p>
+                </div>
+              </div>
+            ))}
+            
+            {characters.length === 0 && (
+              <div className="flex flex-col items-center justify-center py-8 text-center text-muted-foreground">
+                <Users className="mb-2 h-8 w-8 opacity-50" />
+                <p className="text-sm">등장인물이 없습니다</p>
+                <p className="text-xs">1단계에서 스크립트를 분석해주세요</p>
+              </div>
+            )}
+          </div>
+        </ScrollArea>
+      </CardContent>
+    </Card>
+  );
+}
+
+export default function Home() {
+  const { toast } = useToast();
+  
+  const [stage, setStage] = useState<"character-setup" | "scene-generation">("character-setup");
+  const [mainScript, setMainScript] = useState("");
+  const [characters, setCharacters] = useState<Character[]>([]);
+  const [scenes, setScenes] = useState<Scene[]>(
+    Array.from({ length: 20 }, (_, i) => ({
+      id: `scene-${i + 1}`,
+      index: i,
+      script: "",
+      imagePrompt: undefined,
+      characterIds: [],
+      generatedImageUrl: undefined,
+      status: "empty" as const,
+    }))
+  );
+
+  const analyzeScriptMutation = useMutation({
+    mutationFn: async (script: string) => {
+      const response = await apiRequest("POST", "/api/analyze-script", { script });
+      return response.json();
+    },
+    onSuccess: (data: Character[]) => {
+      setCharacters(data);
+      toast({
+        title: "분석 완료",
+        description: `${data.length}명의 등장인물을 추출했습니다.`,
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "분석 실패",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
+  const generateCharacterImageMutation = useMutation({
+    mutationFn: async ({ characterId, prompt, aspectRatio }: { characterId: string; prompt: string; aspectRatio: AspectRatio }) => {
+      const response = await apiRequest("POST", "/api/generate-image", { 
+        prompt, 
+        characterId,
+        aspectRatio,
+      });
+      return response.json();
+    },
+    onSuccess: (data: { imageUrl: string; characterId: string }) => {
+      setCharacters((prev) =>
+        prev.map((c) =>
+          c.id === data.characterId
+            ? { ...c, generatedImageUrl: data.imageUrl, status: "completed" as const }
+            : c
+        )
+      );
+      toast({
+        title: "이미지 생성 완료",
+        description: "캐릭터 이미지가 생성되었습니다.",
+      });
+    },
+    onError: (error: Error, variables) => {
+      setCharacters((prev) =>
+        prev.map((c) =>
+          c.id === variables.characterId
+            ? { ...c, status: "error" as const }
+            : c
+        )
+      );
+      toast({
+        title: "이미지 생성 실패",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
+  const generateScenePromptMutation = useMutation({
+    mutationFn: async ({ sceneId, script }: { sceneId: string; script: string }) => {
+      const response = await apiRequest("POST", "/api/generate-scene-prompt", {
+        script,
+        characters,
+      });
+      return { ...await response.json(), sceneId };
+    },
+    onSuccess: (data: { prompt: string; characterIds: string[]; sceneId: string }) => {
+      setScenes((prev) =>
+        prev.map((s) =>
+          s.id === data.sceneId
+            ? { ...s, imagePrompt: data.prompt, characterIds: data.characterIds, status: "pending" as const }
+            : s
+        )
+      );
+      toast({
+        title: "프롬프트 생성 완료",
+        description: "장면 이미지 프롬프트가 생성되었습니다.",
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "프롬프트 생성 실패",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
+  const generateSceneImageMutation = useMutation({
+    mutationFn: async ({ sceneId, prompt, aspectRatio }: { sceneId: string; prompt: string; aspectRatio: AspectRatio }) => {
+      const response = await apiRequest("POST", "/api/generate-image", {
+        prompt,
+        sceneId,
+        aspectRatio,
+      });
+      return { ...await response.json(), sceneId };
+    },
+    onSuccess: (data: { imageUrl: string; sceneId: string }) => {
+      setScenes((prev) =>
+        prev.map((s) =>
+          s.id === data.sceneId
+            ? { ...s, generatedImageUrl: data.imageUrl, status: "completed" as const }
+            : s
+        )
+      );
+      toast({
+        title: "이미지 생성 완료",
+        description: "장면 이미지가 생성되었습니다.",
+      });
+    },
+    onError: (error: Error, variables) => {
+      setScenes((prev) =>
+        prev.map((s) =>
+          s.id === variables.sceneId
+            ? { ...s, status: "error" as const }
+            : s
+        )
+      );
+      toast({
+        title: "이미지 생성 실패",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleAnalyzeScript = () => {
+    if (!mainScript.trim()) {
+      toast({
+        title: "스크립트 필요",
+        description: "분석할 스크립트를 입력해주세요.",
+        variant: "destructive",
+      });
+      return;
+    }
+    analyzeScriptMutation.mutate(mainScript);
+  };
+
+  const handleGenerateCharacterImage = (character: Character, aspectRatio: AspectRatio) => {
+    setCharacters((prev) =>
+      prev.map((c) =>
+        c.id === character.id ? { ...c, status: "generating" as const } : c
+      )
+    );
+    generateCharacterImageMutation.mutate({
+      characterId: character.id,
+      prompt: character.imagePrompt,
+      aspectRatio,
+    });
+  };
+
+  const handleUpdateCharacterPrompt = (characterId: string, prompt: string) => {
+    setCharacters((prev) =>
+      prev.map((c) =>
+        c.id === characterId ? { ...c, imagePrompt: prompt } : c
+      )
+    );
+    toast({
+      title: "프롬프트 저장됨",
+      description: "이미지 프롬프트가 수정되었습니다.",
+    });
+  };
+
+  const handleSceneScriptChange = (sceneId: string, script: string) => {
+    setScenes((prev) =>
+      prev.map((s) =>
+        s.id === sceneId ? { ...s, script } : s
+      )
+    );
+  };
+
+  const handleScenePromptChange = (sceneId: string, prompt: string) => {
+    setScenes((prev) =>
+      prev.map((s) =>
+        s.id === sceneId ? { ...s, imagePrompt: prompt, status: prompt ? "pending" as const : "empty" as const } : s
+      )
+    );
+    toast({
+      title: "프롬프트 저장됨",
+      description: "장면 프롬프트가 수정되었습니다.",
+    });
+  };
+
+  const handleGenerateScenePrompt = (scene: Scene) => {
+    if (!scene.script.trim()) {
+      toast({
+        title: "스크립트 필요",
+        description: "장면 스크립트를 입력해주세요.",
+        variant: "destructive",
+      });
+      return;
+    }
+    generateScenePromptMutation.mutate({
+      sceneId: scene.id,
+      script: scene.script,
+    });
+  };
+
+  const handleGenerateSceneImage = (scene: Scene, aspectRatio: AspectRatio) => {
+    if (!scene.imagePrompt) {
+      toast({
+        title: "프롬프트 필요",
+        description: "먼저 이미지 프롬프트를 생성해주세요.",
+        variant: "destructive",
+      });
+      return;
+    }
+    setScenes((prev) =>
+      prev.map((s) =>
+        s.id === scene.id ? { ...s, status: "generating" as const } : s
+      )
+    );
+    generateSceneImageMutation.mutate({
+      sceneId: scene.id,
+      prompt: scene.imagePrompt,
+      aspectRatio,
+    });
+  };
+
+  const canProceedToStage2 = characters.some((c) => c.status === "completed");
+  const completedCharacters = characters.filter((c) => c.status === "completed").length;
+  const completedScenes = scenes.filter((s) => s.status === "completed").length;
+
+  return (
+    <div className="min-h-screen bg-background">
+      <header className="sticky top-0 z-50 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+        <div className="mx-auto max-w-7xl px-6">
+          <div className="flex h-16 items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary">
+                <Sparkles className="h-5 w-5 text-primary-foreground" />
+              </div>
+              <div>
+                <h1 className="text-lg font-semibold" data-testid="text-app-title">
+                  스크립트 이미지 생성기
+                </h1>
+                <p className="text-sm text-muted-foreground">AI 기반 스토리보드 제작</p>
+              </div>
+            </div>
+            
+            <div className="flex items-center gap-4">
+              <div className="flex items-center gap-2">
+                <Badge 
+                  variant={stage === "character-setup" ? "default" : "secondary"}
+                  className="gap-1"
+                  data-testid="badge-stage-1"
+                >
+                  <Users className="h-3 w-3" />
+                  1단계
+                </Badge>
+                <ChevronRight className="h-4 w-4 text-muted-foreground" />
+                <Badge 
+                  variant={stage === "scene-generation" ? "default" : "secondary"}
+                  className="gap-1"
+                  data-testid="badge-stage-2"
+                >
+                  <Film className="h-3 w-3" />
+                  2단계
+                </Badge>
+              </div>
+              <ThemeToggle />
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-7xl px-6 py-8">
+        <Tabs value={stage} onValueChange={(v) => setStage(v as typeof stage)}>
+          <TabsList className="mb-8 grid w-full max-w-md grid-cols-2">
+            <TabsTrigger value="character-setup" data-testid="tab-character-setup">
+              <Users className="mr-2 h-4 w-4" />
+              등장인물 설정
+            </TabsTrigger>
+            <TabsTrigger 
+              value="scene-generation" 
+              disabled={!canProceedToStage2}
+              data-testid="tab-scene-generation"
+            >
+              <Film className="mr-2 h-4 w-4" />
+              장면 생성
+            </TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="character-setup" className="space-y-8">
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Users className="h-5 w-5" />
+                  전체 스크립트 입력
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <Textarea
+                  placeholder="여기에 전체 스크립트를 입력하세요. AI가 등장인물을 자동으로 분석하고 추출합니다..."
+                  className="min-h-[400px] font-mono text-sm"
+                  value={mainScript}
+                  onChange={(e) => setMainScript(e.target.value)}
+                  data-testid="textarea-main-script"
+                />
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-sm text-muted-foreground" data-testid="text-script-length">
+                    {mainScript.length.toLocaleString()} 자
+                  </span>
+                  <Button
+                    onClick={handleAnalyzeScript}
+                    disabled={analyzeScriptMutation.isPending || !mainScript.trim()}
+                    data-testid="button-analyze-script"
+                  >
+                    {analyzeScriptMutation.isPending ? (
+                      <>
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                        분석 중...
+                      </>
+                    ) : (
+                      <>
+                        <Sparkles className="mr-2 h-4 w-4" />
+                        스크립트 분석
+                      </>
+                    )}
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+
+            {characters.length > 0 && (
+              <div className="space-y-4">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <h2 className="text-xl font-semibold" data-testid="text-character-count">
+                    추출된 등장인물 ({characters.length}명)
+                  </h2>
+                  <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                    <CheckCircle2 className="h-4 w-4 text-green-500" />
+                    <span>{completedCharacters}명 이미지 생성 완료</span>
+                  </div>
+                </div>
+                
+                <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                  {characters.map((character) => (
+                    <CharacterCard
+                      key={character.id}
+                      character={character}
+                      onGenerateImage={(aspectRatio) => handleGenerateCharacterImage(character, aspectRatio)}
+                      onUpdatePrompt={(prompt) => handleUpdateCharacterPrompt(character.id, prompt)}
+                      isGenerating={generateCharacterImageMutation.isPending}
+                    />
+                  ))}
+                </div>
+
+                {canProceedToStage2 && (
+                  <div className="flex justify-center pt-4">
+                    <Button
+                      size="lg"
+                      onClick={() => setStage("scene-generation")}
+                      data-testid="button-proceed-stage-2"
+                    >
+                      <Film className="mr-2 h-4 w-4" />
+                      2단계로 진행하기
+                      <ChevronRight className="ml-2 h-4 w-4" />
+                    </Button>
+                  </div>
+                )}
+              </div>
+            )}
+          </TabsContent>
+
+          <TabsContent value="scene-generation">
+            <div className="flex gap-6">
+              <div className="flex-1 space-y-6">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <h2 className="text-xl font-semibold">장면별 스크립트 (20개)</h2>
+                  <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                    <CheckCircle2 className="h-4 w-4 text-green-500" />
+                    <span data-testid="text-scene-progress">{completedScenes}/20 이미지 생성 완료</span>
+                  </div>
+                </div>
+                
+                <Progress value={(completedScenes / 20) * 100} className="h-2" data-testid="progress-scenes" />
+
+                <ScrollArea className="h-[calc(100vh-280px)]">
+                  <div className="space-y-4 pr-4">
+                    {scenes.map((scene) => (
+                      <ScenePanel
+                        key={scene.id}
+                        scene={scene}
+                        characters={characters}
+                        onScriptChange={(script) => handleSceneScriptChange(scene.id, script)}
+                        onPromptChange={(prompt) => handleScenePromptChange(scene.id, prompt)}
+                        onGeneratePrompt={() => handleGenerateScenePrompt(scene)}
+                        onGenerateImage={(aspectRatio) => handleGenerateSceneImage(scene, aspectRatio)}
+                        isGeneratingPrompt={generateScenePromptMutation.isPending}
+                        isGeneratingImage={generateSceneImageMutation.isPending}
+                      />
+                    ))}
+                  </div>
+                </ScrollArea>
+              </div>
+
+              <CharacterSidebar characters={characters} />
+            </div>
+          </TabsContent>
+        </Tabs>
+      </main>
+    </div>
+  );
+}

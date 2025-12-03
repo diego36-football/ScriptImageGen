@@ -1,18 +1,69 @@
-import { sql } from "drizzle-orm";
-import { pgTable, text, varchar } from "drizzle-orm/pg-core";
-import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
-export const users = pgTable("users", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  username: text("username").notNull().unique(),
-  password: text("password").notNull(),
+export const aspectRatioSchema = z.enum(["1:1", "16:9", "9:16", "4:3", "3:4"]);
+export type AspectRatio = z.infer<typeof aspectRatioSchema>;
+
+export const characterSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  description: z.string(),
+  appearance: z.string(),
+  imagePrompt: z.string(),
+  generatedImageUrl: z.string().optional(),
+  status: z.enum(["pending", "generating", "completed", "error"]),
 });
 
-export const insertUserSchema = createInsertSchema(users).pick({
-  username: true,
-  password: true,
+export const sceneSchema = z.object({
+  id: z.string(),
+  index: z.number(),
+  script: z.string(),
+  imagePrompt: z.string().optional(),
+  characterIds: z.array(z.string()),
+  generatedImageUrl: z.string().optional(),
+  status: z.enum(["empty", "pending", "generating", "completed", "error"]),
 });
 
+export const projectSchema = z.object({
+  id: z.string(),
+  mainScript: z.string(),
+  characters: z.array(characterSchema),
+  scenes: z.array(sceneSchema),
+  stage: z.enum(["character-setup", "scene-generation"]),
+});
+
+export type Character = z.infer<typeof characterSchema>;
+export type Scene = z.infer<typeof sceneSchema>;
+export type Project = z.infer<typeof projectSchema>;
+
+export const insertCharacterSchema = characterSchema.omit({ id: true, status: true });
+export type InsertCharacter = z.infer<typeof insertCharacterSchema>;
+
+export const insertSceneSchema = sceneSchema.omit({ id: true, status: true });
+export type InsertScene = z.infer<typeof insertSceneSchema>;
+
+export const analyzeScriptRequestSchema = z.object({
+  script: z.string().min(1, "스크립트를 입력해주세요"),
+});
+export type AnalyzeScriptRequest = z.infer<typeof analyzeScriptRequestSchema>;
+
+export const generateImageRequestSchema = z.object({
+  prompt: z.string().min(1, "프롬프트가 필요합니다"),
+  aspectRatio: aspectRatioSchema.optional().default("1:1"),
+  characterId: z.string().optional(),
+  sceneId: z.string().optional(),
+});
+export type GenerateImageRequest = z.infer<typeof generateImageRequestSchema>;
+
+export const generateScenePromptRequestSchema = z.object({
+  script: z.string().min(1, "스크립트를 입력해주세요"),
+  characters: z.array(characterSchema),
+});
+export type GenerateScenePromptRequest = z.infer<typeof generateScenePromptRequestSchema>;
+
+export const users = null;
+export const insertUserSchema = z.object({
+  username: z.string(),
+  password: z.string(),
+});
 export type InsertUser = z.infer<typeof insertUserSchema>;
-export type User = typeof users.$inferSelect;
+export type User = { id: string; username: string; password: string };

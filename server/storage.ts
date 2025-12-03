@@ -1,37 +1,54 @@
-import { type User, type InsertUser } from "@shared/schema";
+import type { Character, Scene } from "@shared/schema";
 import { randomUUID } from "crypto";
 
-// modify the interface with any CRUD methods
-// you might need
-
 export interface IStorage {
-  getUser(id: string): Promise<User | undefined>;
-  getUserByUsername(username: string): Promise<User | undefined>;
-  createUser(user: InsertUser): Promise<User>;
+  getCharacters(): Promise<Character[]>;
+  addCharacter(character: Omit<Character, "id">): Promise<Character>;
+  updateCharacter(id: string, updates: Partial<Character>): Promise<Character | undefined>;
+  getScenes(): Promise<Scene[]>;
+  updateScene(id: string, updates: Partial<Scene>): Promise<Scene | undefined>;
 }
 
 export class MemStorage implements IStorage {
-  private users: Map<string, User>;
+  private characters: Map<string, Character>;
+  private scenes: Map<string, Scene>;
 
   constructor() {
-    this.users = new Map();
+    this.characters = new Map();
+    this.scenes = new Map();
   }
 
-  async getUser(id: string): Promise<User | undefined> {
-    return this.users.get(id);
+  async getCharacters(): Promise<Character[]> {
+    return Array.from(this.characters.values());
   }
 
-  async getUserByUsername(username: string): Promise<User | undefined> {
-    return Array.from(this.users.values()).find(
-      (user) => user.username === username,
-    );
-  }
-
-  async createUser(insertUser: InsertUser): Promise<User> {
+  async addCharacter(character: Omit<Character, "id">): Promise<Character> {
     const id = randomUUID();
-    const user: User = { ...insertUser, id };
-    this.users.set(id, user);
-    return user;
+    const newCharacter: Character = { ...character, id };
+    this.characters.set(id, newCharacter);
+    return newCharacter;
+  }
+
+  async updateCharacter(id: string, updates: Partial<Character>): Promise<Character | undefined> {
+    const character = this.characters.get(id);
+    if (!character) return undefined;
+    
+    const updated = { ...character, ...updates };
+    this.characters.set(id, updated);
+    return updated;
+  }
+
+  async getScenes(): Promise<Scene[]> {
+    return Array.from(this.scenes.values());
+  }
+
+  async updateScene(id: string, updates: Partial<Scene>): Promise<Scene | undefined> {
+    const scene = this.scenes.get(id);
+    if (!scene) return undefined;
+    
+    const updated = { ...scene, ...updates };
+    this.scenes.set(id, updated);
+    return updated;
   }
 }
 
