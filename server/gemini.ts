@@ -1,7 +1,7 @@
 import { GoogleGenAI } from "@google/genai";
 import * as fs from "fs";
 import * as path from "path";
-import type { Character } from "@shared/schema";
+import type { Character, CharacterReference } from "@shared/schema";
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY || "" });
 
@@ -86,10 +86,13 @@ Respond with JSON:
 
 The prompt should be highly detailed for AI image generation, including:
 - Scene setting and environment
-- Character positions and actions
+- Character positions and actions (use the exact appearance descriptions provided)
 - Lighting and atmosphere
 - Camera angle and composition
-- Art style: cinematic, realistic`;
+- Art style: cinematic, realistic
+
+IMPORTANT: When describing characters in the scene, use their exact appearance details from the character list above.
+Reference images of these characters will be provided to maintain visual consistency.`;
 
   try {
     const response = await ai.models.generateContent({
@@ -129,11 +132,73 @@ The prompt should be highly detailed for AI image generation, including:
 
 export type AspectRatio = "1:1" | "16:9" | "9:16" | "4:3" | "3:4";
 
-export async function generateImage(prompt: string, aspectRatio: AspectRatio = "1:1"): Promise<string> {
+interface ImagePart {
+  inlineData: {
+    mimeType: string;
+    data: string;
+  };
+}
+
+interface TextPart {
+  text: string;
+}
+
+type ContentPart = ImagePart | TextPart;
+
+export async function generateImage(
+  prompt: string, 
+  aspectRatio: AspectRatio = "1:1",
+  characterReferences?: CharacterReference[]
+): Promise<string> {
   try {
+    const contentParts: ContentPart[] = [];
+    
+    if (characterReferences && characterReferences.length > 0) {
+      const referenceDescriptions = characterReferences
+        .map((ref) => `- ${ref.name}: ${ref.appearance}`)
+        .join("\n");
+      
+      const enhancedPrompt = `Generate a scene image with the following requirements:
+
+CHARACTER REFERENCES (maintain exact appearance consistency with provided reference images):
+${referenceDescriptions}
+
+SCENE DESCRIPTION:
+${prompt}
+
+IMPORTANT: Use the provided character reference images to maintain visual consistency. The characters in this scene should look exactly like they do in the reference images.`;
+      
+      contentParts.push({ text: enhancedPrompt });
+      
+      for (const ref of characterReferences) {
+        if (ref.imageUrl) {
+          try {
+            const imagePath = ref.imageUrl.startsWith("/uploads/") 
+              ? path.join(process.cwd(), ref.imageUrl)
+              : ref.imageUrl;
+            
+            if (fs.existsSync(imagePath)) {
+              const imageData = fs.readFileSync(imagePath);
+              const base64Data = imageData.toString("base64");
+              contentParts.push({
+                inlineData: {
+                  mimeType: "image/png",
+                  data: base64Data,
+                },
+              });
+            }
+          } catch (err) {
+            console.warn(`Failed to load reference image for ${ref.name}:`, err);
+          }
+        }
+      }
+    } else {
+      contentParts.push({ text: prompt });
+    }
+    
     const response = await ai.models.generateContent({
       model: "gemini-2.5-flash-image",
-      contents: prompt,
+      contents: contentParts,
       config: {
         responseModalities: ["TEXT", "IMAGE"],
         imageConfig: {

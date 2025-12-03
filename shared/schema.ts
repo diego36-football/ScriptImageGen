@@ -46,11 +46,19 @@ export const analyzeScriptRequestSchema = z.object({
 });
 export type AnalyzeScriptRequest = z.infer<typeof analyzeScriptRequestSchema>;
 
+export const characterReferenceSchema = z.object({
+  name: z.string(),
+  appearance: z.string(),
+  imageUrl: z.string(),
+});
+export type CharacterReference = z.infer<typeof characterReferenceSchema>;
+
 export const generateImageRequestSchema = z.object({
   prompt: z.string().min(1, "프롬프트가 필요합니다"),
   aspectRatio: aspectRatioSchema.optional().default("1:1"),
   characterId: z.string().optional(),
   sceneId: z.string().optional(),
+  characterReferences: z.array(characterReferenceSchema).optional(),
 });
 export type GenerateImageRequest = z.infer<typeof generateImageRequestSchema>;
 

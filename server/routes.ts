@@ -53,7 +53,9 @@ export async function registerRoutes(
       }
 
       const aspectRatio = (parsed.data.aspectRatio || "1:1") as AspectRatio;
-      const imageUrl = await generateImage(parsed.data.prompt, aspectRatio);
+      const characterReferences = parsed.data.characterReferences;
+      
+      const imageUrl = await generateImage(parsed.data.prompt, aspectRatio, characterReferences);
 
       res.json({ 
         imageUrl,

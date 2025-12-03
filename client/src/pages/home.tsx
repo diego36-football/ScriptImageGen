@@ -10,6 +10,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogTrigger } from "@/components/ui/dialog";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { useToast } from "@/hooks/use-toast";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { 
@@ -25,9 +26,10 @@ import {
   AlertCircle,
   User,
   Pencil,
-  RatioIcon
+  RatioIcon,
+  AlertTriangle
 } from "lucide-react";
-import type { Character, Scene, AspectRatio } from "@shared/schema";
+import type { Character, Scene, AspectRatio, CharacterReference } from "@shared/schema";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 
 const ASPECT_RATIOS: { value: AspectRatio; label: string }[] = [
@@ -280,13 +282,13 @@ function ScenePanel({
   onScriptChange: (script: string) => void;
   onPromptChange: (prompt: string) => void;
   onGeneratePrompt: () => void;
-  onGenerateImage: (aspectRatio: AspectRatio) => void;
+  onGenerateImage: () => void;
   isGeneratingPrompt: boolean;
   isGeneratingImage: boolean;
 }) {
   const isCurrentlyGenerating = scene.status === "generating";
   const sceneCharacters = characters.filter((c) => scene.characterIds.includes(c.id));
-  const [aspectRatio, setAspectRatio] = useState<AspectRatio>("16:9");
+  const missingCharacterImages = sceneCharacters.filter((c) => !c.generatedImageUrl);
   const [isEditingPrompt, setIsEditingPrompt] = useState(false);
   const [editPrompt, setEditPrompt] = useState(scene.imagePrompt || "");
 
@@ -450,13 +452,31 @@ function ScenePanel({
                   </div>
                 )}
                 {!isEditingPrompt && sceneCharacters.length > 0 && (
-                  <div className="mt-2 flex flex-wrap items-center gap-2">
-                    <Users className="h-4 w-4 text-muted-foreground" />
-                    {sceneCharacters.map((char) => (
-                      <Badge key={char.id} variant="secondary" className="text-xs">
-                        {char.name}
-                      </Badge>
-                    ))}
+                  <div className="mt-2 space-y-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Users className="h-4 w-4 text-muted-foreground" />
+                      {sceneCharacters.map((char) => (
+                        <Badge 
+                          key={char.id} 
+                          variant={char.generatedImageUrl ? "secondary" : "outline"} 
+                          className="text-xs gap-1"
+                        >
+                          {char.generatedImageUrl && (
+                            <CheckCircle2 className="h-3 w-3 text-green-500" />
+                          )}
+                          {char.name}
+                        </Badge>
+                      ))}
+                    </div>
+                    {missingCharacterImages.length > 0 && (
+                      <Alert variant="destructive" className="py-2">
+                        <AlertTriangle className="h-4 w-4" />
+                        <AlertDescription className="text-xs">
+                          {missingCharacterImages.map((c) => c.name).join(", ")}의 참조 이미지가 없습니다.
+                          1단계에서 먼저 생성해주세요.
+                        </AlertDescription>
+                      </Alert>
+                    )}
                   </div>
                 )}
               </div>
@@ -491,22 +511,6 @@ function ScenePanel({
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
-              <RatioIcon className="h-4 w-4 text-muted-foreground" />
-              <Select value={aspectRatio} onValueChange={(v) => setAspectRatio(v as AspectRatio)}>
-                <SelectTrigger className="flex-1" data-testid={`select-scene-aspect-ratio-${scene.id}`}>
-                  <SelectValue placeholder="비율 선택" />
-                </SelectTrigger>
-                <SelectContent>
-                  {ASPECT_RATIOS.map((ratio) => (
-                    <SelectItem key={ratio.value} value={ratio.value}>
-                      {ratio.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
             <div className="flex gap-2">
               {scene.status === "completed" ? (
                 <>
@@ -522,7 +526,7 @@ function ScenePanel({
                   <Button
                     variant="secondary"
                     className="flex-1"
-                    onClick={() => onGenerateImage(aspectRatio)}
+                    onClick={onGenerateImage}
                     disabled={isGeneratingImage}
                     data-testid={`button-regenerate-scene-${scene.id}`}
                   >
@@ -533,7 +537,7 @@ function ScenePanel({
               ) : (
                 <Button
                   className="flex-1"
-                  onClick={() => onGenerateImage(aspectRatio)}
+                  onClick={onGenerateImage}
                   disabled={!scene.imagePrompt || isCurrentlyGenerating || isGeneratingImage}
                   data-testid={`button-generate-scene-image-${scene.id}`}
                 >
@@ -623,6 +627,7 @@ export default function Home() {
   const [stage, setStage] = useState<"character-setup" | "scene-generation">("character-setup");
   const [mainScript, setMainScript] = useState("");
   const [characters, setCharacters] = useState<Character[]>([]);
+  const [globalAspectRatio, setGlobalAspectRatio] = useState<AspectRatio>("16:9");
   const [scenes, setScenes] = useState<Scene[]>(
     Array.from({ length: 20 }, (_, i) => ({
       id: `scene-${i + 1}`,
@@ -725,11 +730,22 @@ export default function Home() {
   });
 
   const generateSceneImageMutation = useMutation({
-    mutationFn: async ({ sceneId, prompt, aspectRatio }: { sceneId: string; prompt: string; aspectRatio: AspectRatio }) => {
+    mutationFn: async ({ 
+      sceneId, 
+      prompt, 
+      aspectRatio,
+      characterReferences 
+    }: { 
+      sceneId: string; 
+      prompt: string; 
+      aspectRatio: AspectRatio;
+      characterReferences: CharacterReference[];
+    }) => {
       const response = await apiRequest("POST", "/api/generate-image", {
         prompt,
         sceneId,
         aspectRatio,
+        characterReferences,
       });
       return { ...await response.json(), sceneId };
     },
@@ -834,7 +850,7 @@ export default function Home() {
     });
   };
 
-  const handleGenerateSceneImage = (scene: Scene, aspectRatio: AspectRatio) => {
+  const handleGenerateSceneImage = (scene: Scene) => {
     if (!scene.imagePrompt) {
       toast({
         title: "프롬프트 필요",
@@ -843,15 +859,27 @@ export default function Home() {
       });
       return;
     }
+    
+    const sceneCharacters = characters.filter((c) => scene.characterIds.includes(c.id));
+    const characterReferences: CharacterReference[] = sceneCharacters
+      .filter((c) => c.generatedImageUrl)
+      .map((c) => ({
+        name: c.name,
+        appearance: c.appearance,
+        imageUrl: c.generatedImageUrl!,
+      }));
+    
     setScenes((prev) =>
       prev.map((s) =>
         s.id === scene.id ? { ...s, status: "generating" as const } : s
       )
     );
+    
     generateSceneImageMutation.mutate({
       sceneId: scene.id,
       prompt: scene.imagePrompt,
-      aspectRatio,
+      aspectRatio: globalAspectRatio,
+      characterReferences,
     });
   };
 
@@ -1004,11 +1032,32 @@ export default function Home() {
           <TabsContent value="scene-generation">
             <div className="flex gap-6">
               <div className="flex-1 space-y-6">
-                <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div className="flex items-center justify-between gap-4 flex-wrap">
                   <h2 className="text-xl font-semibold">장면별 스크립트 (20개)</h2>
-                  <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                    <CheckCircle2 className="h-4 w-4 text-green-500" />
-                    <span data-testid="text-scene-progress">{completedScenes}/20 이미지 생성 완료</span>
+                  <div className="flex items-center gap-4">
+                    <div className="flex items-center gap-2">
+                      <RatioIcon className="h-4 w-4 text-muted-foreground" />
+                      <span className="text-sm text-muted-foreground">전체 비율:</span>
+                      <Select 
+                        value={globalAspectRatio} 
+                        onValueChange={(v) => setGlobalAspectRatio(v as AspectRatio)}
+                      >
+                        <SelectTrigger className="w-40" data-testid="select-global-aspect-ratio">
+                          <SelectValue placeholder="비율 선택" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {ASPECT_RATIOS.map((ratio) => (
+                            <SelectItem key={ratio.value} value={ratio.value}>
+                              {ratio.label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                      <CheckCircle2 className="h-4 w-4 text-green-500" />
+                      <span data-testid="text-scene-progress">{completedScenes}/20 완료</span>
+                    </div>
                   </div>
                 </div>
                 
@@ -1024,7 +1073,7 @@ export default function Home() {
                         onScriptChange={(script) => handleSceneScriptChange(scene.id, script)}
                         onPromptChange={(prompt) => handleScenePromptChange(scene.id, prompt)}
                         onGeneratePrompt={() => handleGenerateScenePrompt(scene)}
-                        onGenerateImage={(aspectRatio) => handleGenerateSceneImage(scene, aspectRatio)}
+                        onGenerateImage={() => handleGenerateSceneImage(scene)}
                         isGeneratingPrompt={generateScenePromptMutation.isPending}
                         isGeneratingImage={generateSceneImageMutation.isPending}
                       />
