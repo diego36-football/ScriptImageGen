@@ -143,12 +143,10 @@ function CharacterCard({
   character, 
   onGenerateImage, 
   onUpdatePrompt,
-  isGenerating 
 }: {
   character: Character;
   onGenerateImage: (aspectRatio: AspectRatio) => void;
   onUpdatePrompt: (prompt: string) => void;
-  isGenerating: boolean;
 }) {
   const isCurrentlyGenerating = character.status === "generating";
   const [aspectRatio, setAspectRatio] = useState<AspectRatio>("1:1");
@@ -347,7 +345,7 @@ function CharacterCard({
           <Button
             className="w-full"
             onClick={() => onGenerateImage(aspectRatio)}
-            disabled={isCurrentlyGenerating || isGenerating}
+            disabled={isCurrentlyGenerating}
             data-testid={`button-generate-character-${character.id}`}
           >
             {isCurrentlyGenerating ? (
@@ -375,8 +373,6 @@ function ScenePanel({
   onPromptChange,
   onGeneratePrompt,
   onGenerateImage,
-  isGeneratingPrompt,
-  isGeneratingImage,
 }: {
   scene: Scene;
   characters: Character[];
@@ -384,8 +380,6 @@ function ScenePanel({
   onPromptChange: (prompt: string) => void;
   onGeneratePrompt: () => void;
   onGenerateImage: () => void;
-  isGeneratingPrompt: boolean;
-  isGeneratingImage: boolean;
 }) {
   const isCurrentlyGenerating = scene.status === "generating";
   const sceneCharacters = characters.filter((c) => scene.characterIds.includes(c.id));
@@ -480,20 +474,11 @@ function ScenePanel({
                   size="sm"
                   variant="outline"
                   onClick={onGeneratePrompt}
-                  disabled={!scene.script.trim() || isGeneratingPrompt}
+                  disabled={!scene.script.trim()}
                   data-testid={`button-generate-prompt-${scene.id}`}
                 >
-                  {isGeneratingPrompt ? (
-                    <>
-                      <Loader2 className="mr-2 h-3 w-3 animate-spin" />
-                      분석중...
-                    </>
-                  ) : (
-                    <>
-                      <Sparkles className="mr-2 h-3 w-3" />
-                      프롬프트 생성
-                    </>
-                  )}
+                  <Sparkles className="mr-2 h-3 w-3" />
+                  프롬프트 생성
                 </Button>
               </div>
             </div>
@@ -630,7 +615,7 @@ function ScenePanel({
                     variant="secondary"
                     className="flex-1"
                     onClick={onGenerateImage}
-                    disabled={isGeneratingImage}
+                    disabled={isCurrentlyGenerating}
                     data-testid={`button-regenerate-scene-${scene.id}`}
                   >
                     <ImageIcon className="mr-2 h-4 w-4" />
@@ -641,7 +626,7 @@ function ScenePanel({
                 <Button
                   className="flex-1"
                   onClick={onGenerateImage}
-                  disabled={!scene.imagePrompt || isCurrentlyGenerating || isGeneratingImage}
+                  disabled={!scene.imagePrompt || isCurrentlyGenerating}
                   data-testid={`button-generate-scene-image-${scene.id}`}
                 >
                   {isCurrentlyGenerating ? (
@@ -1110,7 +1095,6 @@ export default function Home() {
                       character={character}
                       onGenerateImage={(aspectRatio) => handleGenerateCharacterImage(character, aspectRatio)}
                       onUpdatePrompt={(prompt) => handleUpdateCharacterPrompt(character.id, prompt)}
-                      isGenerating={generateCharacterImageMutation.isPending}
                     />
                   ))}
                 </div>
@@ -1177,8 +1161,6 @@ export default function Home() {
                         onPromptChange={(prompt) => handleScenePromptChange(scene.id, prompt)}
                         onGeneratePrompt={() => handleGenerateScenePrompt(scene)}
                         onGenerateImage={() => handleGenerateSceneImage(scene)}
-                        isGeneratingPrompt={generateScenePromptMutation.isPending}
-                        isGeneratingImage={generateSceneImageMutation.isPending}
                       />
                     ))}
                   </div>
