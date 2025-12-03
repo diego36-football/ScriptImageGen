@@ -29,8 +29,11 @@ import {
   RatioIcon,
   AlertTriangle,
   X,
-  ZoomIn
+  ZoomIn,
+  Plus,
+  Minus
 } from "lucide-react";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import type { Character, Scene, AspectRatio, CharacterReference } from "@shared/schema";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 
@@ -373,6 +376,7 @@ function ScenePanel({
   onPromptChange,
   onGeneratePrompt,
   onGenerateImage,
+  onCharacterChange,
 }: {
   scene: Scene;
   characters: Character[];
@@ -380,12 +384,23 @@ function ScenePanel({
   onPromptChange: (prompt: string) => void;
   onGeneratePrompt: () => void;
   onGenerateImage: () => void;
+  onCharacterChange: (characterIds: string[]) => void;
 }) {
   const isCurrentlyGenerating = scene.status === "generating";
   const sceneCharacters = characters.filter((c) => scene.characterIds.includes(c.id));
+  const availableCharacters = characters.filter((c) => !scene.characterIds.includes(c.id));
   const missingCharacterImages = sceneCharacters.filter((c) => !c.generatedImageUrl);
   const [isEditingPrompt, setIsEditingPrompt] = useState(false);
   const [editPrompt, setEditPrompt] = useState(scene.imagePrompt || "");
+  const [isCharacterPopoverOpen, setIsCharacterPopoverOpen] = useState(false);
+
+  const handleAddCharacter = (characterId: string) => {
+    onCharacterChange([...scene.characterIds, characterId]);
+  };
+
+  const handleRemoveCharacter = (characterId: string) => {
+    onCharacterChange(scene.characterIds.filter((id) => id !== characterId));
+  };
 
   const getStatusBadge = () => {
     switch (scene.status) {
@@ -449,6 +464,92 @@ function ScenePanel({
               {scene.index + 1}
             </div>
             <CardTitle className="text-base">장면 {scene.index + 1}</CardTitle>
+            <div className="flex items-center gap-1 ml-2">
+              <div className="flex -space-x-1">
+                {sceneCharacters.map((char) => (
+                  <div
+                    key={char.id}
+                    className="relative group"
+                    title={`${char.name}${char.generatedImageUrl ? ' (참조 이미지 있음)' : ' (참조 이미지 없음)'}`}
+                  >
+                    {char.generatedImageUrl ? (
+                      <img
+                        src={char.generatedImageUrl}
+                        alt={char.name}
+                        className="h-8 w-8 rounded-full border-2 border-background object-cover ring-2 ring-green-500"
+                        data-testid={`avatar-scene-character-${scene.id}-${char.id}`}
+                      />
+                    ) : (
+                      <div className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-background bg-muted ring-2 ring-orange-400">
+                        <User className="h-4 w-4 text-muted-foreground" />
+                      </div>
+                    )}
+                    <button
+                      onClick={() => handleRemoveCharacter(char.id)}
+                      className="absolute -top-1 -right-1 h-4 w-4 rounded-full bg-destructive text-destructive-foreground flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
+                      title={`${char.name} 제거`}
+                      data-testid={`button-remove-character-${scene.id}-${char.id}`}
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+              {sceneCharacters.length > 0 && (
+                <span className="ml-1 text-xs text-muted-foreground">
+                  {sceneCharacters.length}명
+                </span>
+              )}
+              <Popover open={isCharacterPopoverOpen} onOpenChange={setIsCharacterPopoverOpen}>
+                <PopoverTrigger asChild>
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    className="h-8 w-8 rounded-full ml-1"
+                    disabled={availableCharacters.length === 0}
+                    data-testid={`button-add-character-${scene.id}`}
+                  >
+                    <Plus className="h-4 w-4" />
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-64 p-2" align="start">
+                  <div className="space-y-1">
+                    <p className="text-sm font-medium mb-2">등장인물 추가</p>
+                    {availableCharacters.length === 0 ? (
+                      <p className="text-sm text-muted-foreground">추가할 등장인물이 없습니다</p>
+                    ) : (
+                      availableCharacters.map((char) => (
+                        <button
+                          key={char.id}
+                          onClick={() => {
+                            handleAddCharacter(char.id);
+                            setIsCharacterPopoverOpen(false);
+                          }}
+                          className="w-full flex items-center gap-2 p-2 rounded-md hover:bg-muted transition-colors"
+                          data-testid={`button-select-character-${scene.id}-${char.id}`}
+                        >
+                          {char.generatedImageUrl ? (
+                            <img
+                              src={char.generatedImageUrl}
+                              alt={char.name}
+                              className="h-6 w-6 rounded-full object-cover ring-1 ring-green-500"
+                            />
+                          ) : (
+                            <div className="flex h-6 w-6 items-center justify-center rounded-full bg-muted ring-1 ring-orange-400">
+                              <User className="h-3 w-3 text-muted-foreground" />
+                            </div>
+                          )}
+                          <span className="text-sm">{char.name}</span>
+                          {char.generatedImageUrl && (
+                            <CheckCircle2 className="h-3 w-3 text-green-500 ml-auto" />
+                          )}
+                        </button>
+                      ))
+                    )}
+                  </div>
+                </PopoverContent>
+              </Popover>
+            </div>
           </div>
           {getStatusBadge()}
         </div>
@@ -923,6 +1024,14 @@ export default function Home() {
     });
   };
 
+  const handleSceneCharacterChange = (sceneId: string, characterIds: string[]) => {
+    setScenes((prev) =>
+      prev.map((s) =>
+        s.id === sceneId ? { ...s, characterIds } : s
+      )
+    );
+  };
+
   const handleGenerateScenePrompt = (scene: Scene) => {
     if (!scene.script.trim()) {
       toast({
@@ -1161,6 +1270,7 @@ export default function Home() {
                         onPromptChange={(prompt) => handleScenePromptChange(scene.id, prompt)}
                         onGeneratePrompt={() => handleGenerateScenePrompt(scene)}
                         onGenerateImage={() => handleGenerateSceneImage(scene)}
+                        onCharacterChange={(characterIds) => handleSceneCharacterChange(scene.id, characterIds)}
                       />
                     ))}
                   </div>
