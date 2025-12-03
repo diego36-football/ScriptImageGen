@@ -334,7 +334,7 @@ function CharacterCard({
               variant="secondary"
               className="flex-1"
               onClick={() => onGenerateImage(aspectRatio)}
-              disabled={isGenerating}
+              disabled={isCurrentlyGenerating}
               data-testid={`button-regenerate-character-${character.id}`}
             >
               <ImageIcon className="mr-2 h-4 w-4" />
