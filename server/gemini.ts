@@ -131,11 +131,15 @@ export type AspectRatio = "1:1" | "16:9" | "9:16" | "4:3" | "3:4";
 
 export async function generateImage(prompt: string, aspectRatio: AspectRatio = "1:1"): Promise<string> {
   try {
-    const aspectRatioPrompt = `Generate an image with ${aspectRatio} aspect ratio. ${prompt}`;
-    
     const response = await ai.models.generateContent({
       model: "gemini-2.5-flash-image",
-      contents: aspectRatioPrompt,
+      contents: prompt,
+      config: {
+        responseModalities: ["TEXT", "IMAGE"],
+        imageConfig: {
+          aspectRatio: aspectRatio,
+        },
+      },
     });
 
     const candidates = response.candidates;
