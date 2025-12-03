@@ -9,7 +9,7 @@ import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogTrigger, DialogClose } from "@/components/ui/dialog";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { useToast } from "@/hooks/use-toast";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -27,10 +27,109 @@ import {
   User,
   Pencil,
   RatioIcon,
-  AlertTriangle
+  AlertTriangle,
+  X,
+  ZoomIn
 } from "lucide-react";
 import type { Character, Scene, AspectRatio, CharacterReference } from "@shared/schema";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+
+function ImagePreviewDialog({
+  imageUrl,
+  title,
+  isOpen,
+  onClose,
+  onDownload,
+}: {
+  imageUrl: string;
+  title: string;
+  isOpen: boolean;
+  onClose: () => void;
+  onDownload: () => void;
+}) {
+  return (
+    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="max-w-4xl max-h-[90vh] p-0 overflow-hidden">
+        <DialogHeader className="p-4 pb-2">
+          <div className="flex items-center justify-between gap-2">
+            <DialogTitle>{title}</DialogTitle>
+            <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={onDownload}
+                data-testid="button-preview-download"
+              >
+                <Download className="mr-2 h-4 w-4" />
+                다운로드
+              </Button>
+              <DialogClose asChild>
+                <Button variant="ghost" size="icon" className="h-8 w-8">
+                  <X className="h-4 w-4" />
+                </Button>
+              </DialogClose>
+            </div>
+          </div>
+        </DialogHeader>
+        <div className="flex items-center justify-center p-4 pt-0 max-h-[calc(90vh-80px)] overflow-auto">
+          <img
+            src={imageUrl}
+            alt={title}
+            className="max-w-full max-h-[calc(90vh-100px)] object-contain rounded-lg"
+            data-testid="img-preview"
+          />
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function ClickableImage({
+  imageUrl,
+  alt,
+  title,
+  className,
+  testId,
+  onDownload,
+}: {
+  imageUrl: string;
+  alt: string;
+  title: string;
+  className?: string;
+  testId?: string;
+  onDownload: () => void;
+}) {
+  const [isPreviewOpen, setIsPreviewOpen] = useState(false);
+
+  return (
+    <>
+      <div 
+        className="relative group cursor-pointer"
+        onClick={() => setIsPreviewOpen(true)}
+      >
+        <img
+          src={imageUrl}
+          alt={alt}
+          className={className}
+          data-testid={testId}
+        />
+        <div className="absolute inset-0 flex items-center justify-center bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity rounded-lg">
+          <div className="flex items-center gap-2 text-white">
+            <ZoomIn className="h-6 w-6" />
+            <span className="text-sm font-medium">클릭하여 확대</span>
+          </div>
+        </div>
+      </div>
+      <ImagePreviewDialog
+        imageUrl={imageUrl}
+        title={title}
+        isOpen={isPreviewOpen}
+        onClose={() => setIsPreviewOpen(false)}
+        onDownload={onDownload}
+      />
+    </>
+  );
+}
 
 const ASPECT_RATIOS: { value: AspectRatio; label: string }[] = [
   { value: "1:1", label: "1:1 (정사각형)" },
@@ -131,11 +230,13 @@ function CharacterCard({
       <CardContent className="space-y-4">
         <div className="aspect-square relative overflow-hidden rounded-lg border bg-muted/50">
           {character.generatedImageUrl ? (
-            <img
-              src={character.generatedImageUrl}
+            <ClickableImage
+              imageUrl={character.generatedImageUrl}
               alt={character.name}
+              title={`${character.name} - 캐릭터 이미지`}
               className="h-full w-full object-cover"
-              data-testid={`img-character-${character.id}`}
+              testId={`img-character-${character.id}`}
+              onDownload={handleDownload}
             />
           ) : (
             <div className="flex h-full flex-col items-center justify-center gap-2 text-muted-foreground">
@@ -488,11 +589,13 @@ function ScenePanel({
               <label className="mb-2 block text-sm font-medium">생성된 이미지</label>
               <div className="aspect-video relative overflow-hidden rounded-lg border bg-muted/50">
                 {scene.generatedImageUrl ? (
-                  <img
-                    src={scene.generatedImageUrl}
+                  <ClickableImage
+                    imageUrl={scene.generatedImageUrl}
                     alt={`장면 ${scene.index + 1}`}
+                    title={`장면 ${scene.index + 1} - 이미지`}
                     className="h-full w-full object-cover"
-                    data-testid={`img-scene-${scene.id}`}
+                    testId={`img-scene-${scene.id}`}
+                    onDownload={handleDownload}
                   />
                 ) : (
                   <div className="flex h-full flex-col items-center justify-center gap-2 text-muted-foreground">
