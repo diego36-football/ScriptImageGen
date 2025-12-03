@@ -1,0 +1,390 @@
+Replit 수정할것들
+
+
+젤 처음에 캐릭터 이미지 비율도 일괄 적용되게 지정.
+
+스크립트를 넣으면 상황, 장면별로 알아서 2단계의 장면창에 나누어 넣어주고.
+
+
+장면 프롬프트로 만들때 다음의 조건을 보고 만들어줘.
+
+🎨 고품질 이미지 프롬프트 작성 지침서
+
+📋 핵심 원칙
+1. 구조화된 5단계 프롬프트 공식
+[주요 피사체] + [구체적 디테일] + [환경/배경] + [조명] + [스타일/무드]
+모든 프롬프트는 이 5가지 요소를 반드시 포함해야 합니다.
+
+🔍 각 요소별 상세 작성법
+✅ 1단계: 주요 피사체 (Subject)
+필수 포함 사항:
+
+정확한 연령대
+성별 및 인종/국적
+의상 (시대, 스타일, 색상, 소재)
+신체적 특징 (키, 체격, 피부톤)
+표정 또는 자세
+
+작성 예시:
+❌ 나쁜 예: "A woman in traditional clothes"
+✅ 좋은 예: "A middle-aged Korean woman, age 48, in 1968. Wearing simple grey hanbok. Weathered hands. Gentle but tired face with deep worry lines."
+공식:
+A [age] [nationality/ethnicity] [gender], age [specific number], in [year]. 
+Wearing [detailed clothing description]. 
+[Physical features]. 
+[Facial expression/posture].
+
+✅ 2단계: 구체적 디테일 (Specific Details)
+필수 포함 사항:
+
+중요 소품 (크기, 재질, 상태)
+손/얼굴/신체 일부의 구체적 모습
+동작의 세밀한 묘사
+감정을 드러내는 물리적 단서
+
+작성 예시:
+❌ 나쁜 예: "Holding a photo"
+✅ 좋은 예: "Trembling hands holding small black and white photograph. Photo edges torn, blood stain on corner. Young woman's face visible in photo."
+공식:
+[Body part] + [action verb] + [object with details].
+[Object's condition/state].
+[Emotional physical cues - trembling, tears, tension].
+
+✅ 3단계: 환경/배경 (Environment)
+필수 포함 사항:
+
+정확한 장소 유형
+시대적 배경 (연도)
+주변 오브제 3-5개
+공간의 분위기
+
+작성 예시:
+❌ 나쁜 예: "In a house"
+✅ 좋은 예: "Traditional Korean house courtyard, 1968. Clay jar platform with earthenware pots. Small well with wooden bucket. Bare persimmon tree. Earthen floor swept clean."
+공식:
+[Specific location type], [year/era].
+[Object 1] + [Object 2] + [Object 3].
+[Spatial atmosphere descriptor].
+
+✅ 4단계: 조명 (Lighting)
+필수 포함 사항:
+
+광원 (자연광/인공광)
+시간대
+빛의 방향
+빛의 질감 (harsh/soft/diffused)
+
+작성 예시:
+❌ 나쁜 예: "Good lighting"
+✅ 좋은 예: "Soft morning sunlight streaming through window. Dust particles visible in light rays. Warm golden hour glow. Natural lighting."
+조명 키워드 라이브러리:
+
+자연광: golden hour, dawn light, harsh midday sun, overcast diffused light, moonlight
+인공광: single dim bulb, warm lamplight, fluorescent hospital lighting, candlelight
+특수효과: backlit, side lighting, dramatic shadows, high contrast, soft diffused
+
+공식:
+[Light source] + [time of day] + [light direction] + [light quality].
+
+✅ 5단계: 스타일/무드 (Style & Mood)
+필수 포함 사항:
+
+사진 스타일 (documentary/cinematic/portrait)
+구도 (wide shot/close-up/medium)
+심도 (depth of field)
+색감 처리
+전체적 분위기
+
+작성 예시:
+❌ 나쁜 예: "Nice photo"
+✅ 좋은 예: "Cinematic composition. Shallow depth of field. Vintage 1960s color grading with slight grain. Nostalgic, emotional atmosphere. Photorealistic."
+스타일 키워드 라이브러리:
+촬영 스타일:
+
+Documentary photography
+Cinematic composition
+War photography style
+Portrait photography
+Historical photograph aesthetic
+Film noir style
+
+구도:
+
+Wide establishing shot
+Medium shot
+Close-up
+Extreme close-up
+Overhead shot
+POV (point of view)
+
+색감:
+
+Vintage color grading
+Desaturated colors
+High contrast
+Black and white
+Sepia tone
+Muted natural tones
+Saturated colors
+
+분위기:
+
+Nostalgic atmosphere
+Emotional tension
+Peaceful mood
+Ominous foreboding
+Intimate moment
+Raw realism
+
+공식:
+[Photography style]. [Shot type]. [Depth of field]. [Color treatment]. [Overall mood]. Photorealistic.
+
+🎯 프롬프트 작성 체크리스트
+프롬프트를 작성한 후, 다음 항목을 반드시 확인하세요:
+□ 연령이 구체적으로 명시되었는가? (20대 ❌ → age 22 ✅)
+□ 시대가 명확한가? (옛날 ❌ → 1968 ✅)
+□ 의상이 상세한가? (한복 ❌ → simple grey hanbok with white collar ✅)
+□ 감정이 물리적으로 표현되었는가? (슬프다 ❌ → tears streaming, shoulders shaking ✅)
+□ 조명이 구체적인가? (밝다 ❌ → soft morning sunlight from window ✅)
+□ 배경에 3개 이상의 오브제가 있는가?
+□ 카메라 구도가 명시되었는가? (close-up, wide shot 등)
+□ 색감 처리가 지정되었는가?
+□ "Photorealistic"이 포함되었는가?
+□ 전체 길이가 50-100단어인가?
+
+📐 장면 유형별 템플릿
+📷 인물 초상 템플릿
+A [age] [nationality] [gender], age [number], in [year].
+[Hairstyle]. [Facial features]. 
+Wearing [detailed clothing - color, style, material].
+[Physical build and height].
+[Expression showing specific emotion].
+[Setting/background].
+[Lighting - source, quality, direction].
+[Photography style]. [Shot type]. [Color treatment]. 
+Photorealistic, [mood].
+적용 예시:
+A young Korean man, age 22, in 1968. 
+Short military buzz cut hairstyle. Gentle facial features with soft eyes showing determination.
+Wearing simple white cotton shirt and dark baggy pants.
+Lean but strong build, around 170cm tall.
+Warm smile but with traces of worry in his eyes.
+Traditional Korean countryside house in background.
+Natural morning sunlight, soft and warm.
+Documentary portrait style. Medium shot. Vintage 1960s color grading.
+Photorealistic, nostalgic atmosphere.
+
+🎬 극적 순간 템플릿
+[Action happening] in [specific location], [year].
+[Subject description] + [what they're doing].
+[Important object with details].
+[Environmental elements - 3-5 items].
+[Lighting - dramatic/harsh/soft].
+[Camera angle and movement implied].
+[Photography style]. [Composition type]. [Color mood].
+[Emotional atmosphere]. Photorealistic.
+적용 예시:
+Emotional reunion at Gimpo Airport, 1969.
+Middle-aged Korean mother in traditional hanbok running toward young soldier son in military uniform.
+Arms outstretched, tears streaming down both faces.
+Airport crowd blurred in background, vintage luggage carts, 1960s signage visible.
+Natural indoor airport lighting, slightly dim with overhead fluorescents.
+Motion blur suggesting urgency of embrace.
+Documentary photography. Wide shot capturing full emotion.
+Vintage 1969 color palette with slight grain.
+Powerful emotional moment. Photorealistic.
+
+🔍 디테일/클로즈업 템플릿
+Extreme close-up of [specific object/body part].
+[Detailed condition of object - wear, damage, age].
+[Hands or surrounding elements visible].
+[What the object shows/contains].
+[Immediate background - blurred/visible].
+[Lighting on object - soft/harsh/dramatic].
+[Texture emphasis].
+Shallow depth of field. [Photography style].
+[Emotional context]. Photorealistic.
+적용 예시:
+Extreme close-up of weathered hands holding small black and white photograph.
+Photo edges torn and stained with dried blood spots. One corner missing.
+Young woman's face visible in the photograph, 1940s Korean portrait style.
+Soldier's muddy uniform sleeve visible at edge of frame.
+Dark background heavily blurred.
+Soft natural light illuminating the photograph, creating gentle glow.
+Paper texture and blood stains visible in detail.
+Shallow depth of field. War documentary photography.
+Desperate emotional moment. Photorealistic.
+
+🌄 환경/분위기 템플릿
+[Type of location] in [specific place], [time period].
+[Landscape/architectural elements - 4-6 items].
+[Weather/atmospheric conditions].
+[Time of day].
+[People if present - minimal, distant, or absent].
+[Lighting - natural description].
+Wide establishing shot. [Photography style].
+[Color palette]. [Overall mood].
+Photorealistic, cinematic.
+적용 예시:
+Small rural Korean village in Jinju, early spring 1968.
+Traditional thatched-roof houses scattered on hillside. Namgang river in distance. Bare trees with first buds. Rice paddies still brown from winter. Dirt roads between houses. Stone walls. Mountains in background.
+Light morning mist in valleys.
+Dawn, just after sunrise.
+No people visible, emphasizing quietness.
+Soft golden hour lighting from the east, long shadows.
+Wide establishing shot. Documentary landscape photography.
+Muted vintage color grading with warm tones and slight film grain.
+Nostalgic, peaceful atmosphere.
+Photorealistic, cinematic.
+
+⚠️ 피해야 할 표현들
+❌ 모호한 표현 → ✅ 구체적 표현
+피하세요대신 사용하세요"beautiful""delicate features, gentle smile, kind eyes""old""age 48, weathered skin, grey hair""sad""tears streaming, trembling lips, eyes downcast""traditional clothes""grey hanbok with white collar, simple fabric""at home""traditional Korean house courtyard with clay jars, 1968""nice lighting""soft morning sunlight through window, golden hour glow""good quality""photorealistic, cinematic composition, shallow depth of field""war scene""muddy trench in Vietnamese jungle, soldiers with rifles, 1968"
+
+🎨 감정 표현 가이드
+감정을 직접 명시하지 말고 물리적 표현으로 전환하세요.
+슬픔
+❌ "looking sad"
+✅ "tears streaming down cheeks, shoulders hunched, eyes downcast, trembling hands"
+공포
+❌ "scared expression"
+✅ "wide eyes, pale face, mouth slightly open, hands gripping tightly, body tensed"
+그리움
+❌ "missing someone"
+✅ "gazing at photograph, gentle smile with sad eyes, fingers tracing image, distant expression"
+안도
+❌ "feeling relieved"
+✅ "collapsed to knees, hands pressed to face, shoulders releasing tension, tears of relief"
+긴장
+❌ "tense situation"
+✅ "white knuckles gripping weapon, sweat on forehead, jaw clenched, shallow breathing visible"
+
+🎬 시대별 디테일 라이브러리
+1940년대 한국
+- Black and white photography
+- Traditional hanbok with jeogori and chima
+- Center-parted hair in neat bun
+- Formal studio portrait setting
+- Soft diffused lighting typical of period
+- Film grain texture
+- Slightly faded edges
+1960년대 한국
+- Vintage color with slight desaturation
+- Simple work clothes - cotton shirts, baggy pants
+- Thatched-roof houses, clay jar platforms
+- Earthen courtyards, wooden wells
+- Natural muted tones - greys, browns, beiges
+- Film grain effect
+- Documentary style
+1968 베트남 전쟁
+- ROK Army combat uniforms (green)
+- Steel helmets, combat boots
+- M16 rifles, ammunition belts
+- Jungle setting - dense vegetation, mud
+- Harsh tropical sunlight or dark rainy nights
+- High contrast, gritty textures
+- War documentary photography style
+- Desaturated greens and browns
+1969 한국 공항
+- Vintage airport interior
+- 1960s civilian clothing
+- Hand-painted Korean signage
+- Simple waiting area furniture
+- Fluorescent lighting
+- Black and white or muted color
+- Documentary historical photography
+
+🔧 고급 테크닉
+1. 시간대 교차편집 표현
+동시에 일어나는 두 장면을 하나의 프롬프트로:
+Split composition showing two moments simultaneously.
+Left side: [Scene A description with full details].
+Right side: [Scene B description with full details].
+Connected by [visual element - same time, same emotion, same action].
+Documentary photography. Cinematic storytelling. [Color treatment].
+2. 상징적 오브제 강조
+물건에 스토리를 담기:
+[Object] as central focus, isolated on [surface].
+[Detailed condition showing history - scratches, stains, wear].
+[What the damage represents symbolically].
+[Lighting emphasizing the object].
+Extreme close-up. Shallow depth of field.
+[Background context heavily blurred].
+Still life photography. [Emotional weight].
+3. 시간 경과 표현
+한 장면에 시간의 흐름 담기:
+[Same location/object] showing passage of time.
+[Foreground - current state with details].
+[Visual cues of time - dust, fading, aging, seasons].
+[Background or secondary element showing contrast with past].
+Layered composition suggesting memory or time.
+[Lighting showing time of day/season].
+Nostalgic, contemplative mood. Photorealistic.
+
+📊 품질 레벨 비교
+⭐ Level 1: 기본 (사용 금지)
+"A woman in traditional Korean clothes standing in a village"
+문제점: 시대 없음, 감정 없음, 디테일 없음, 조명 없음
+⭐⭐⭐ Level 3: 중급
+"A middle-aged Korean woman in hanbok standing in 1960s village. Traditional houses in background. Natural lighting. Documentary style."
+문제점: 감정 부족, 구체적 디테일 부족, 조명 모호
+⭐⭐⭐⭐⭐ Level 5: 고급 (목표)
+"A middle-aged Korean woman, age 48, in 1968. Wearing simple grey hanbok with white collar. Weathered hands clasped together. Gentle but tired face with deep worry lines, eyes showing both strength and sadness. Standing at traditional wooden gate of thatched-roof house. Village dirt road visible behind. Morning mist in background. Soft dawn lighting from the side creating gentle shadows. Documentary portrait photography. Medium shot. Vintage 1960s color grading with muted natural tones. Nostalgic, contemplative atmosphere. Photorealistic."
+포함된 모든 요소: 연령, 시대, 의상 상세, 신체 특징, 감정, 배경 오브제, 조명, 구도, 색감, 무드
+
+🎯 실전 연습 프로세스
+Step 1: 장면 핵심 파악
+먼저 질문하기:
+
+누가? (나이, 외모, 의상)
+무엇을? (행동, 감정)
+어디서? (장소, 시대, 주변 물건)
+언제? (시간대, 조명)
+어떤 느낌? (분위기, 스타일)
+
+Step 2: 5단계 공식 적용
+1. 주요 피사체: [답변]
+2. 구체적 디테일: [답변]
+3. 환경/배경: [답변]
+4. 조명: [답변]
+5. 스타일/무드: [답변]
+Step 3: 한 문장으로 연결
+쉼표와 마침표로 자연스럽게 연결
+Step 4: 체크리스트 확인
+위의 9가지 항목 점검
+Step 5: 길이 조정
+
+최소 50단어
+최대 100단어
+핵심은 남기고 중복은 제거
+
+
+📝 프롬프트 템플릿 요약 (복사용)
+[AGE] [NATIONALITY] [GENDER], age [NUMBER], in [YEAR].
+[PHYSICAL APPEARANCE - hair, face, build].
+Wearing [DETAILED CLOTHING].
+[EXPRESSION/EMOTION through physical cues].
+[ACTION/POSE].
+[IMPORTANT OBJECT with details].
+[LOCATION TYPE], [YEAR].
+[BACKGROUND ELEMENTS - list 3-5 items].
+[LIGHTING - source, direction, quality].
+[TIME OF DAY].
+[PHOTOGRAPHY STYLE]. [SHOT TYPE]. [DEPTH OF FIELD].
+[COLOR TREATMENT]. [MOOD].
+Photorealistic, cinematic.
+
+✨ 최종 체크 포인트
+프롬프트 완성 후 자문하기:
+
+"이 프롬프트만 보고 그림을 그릴 수 있는가?" → Yes여야 함
+"시대가 명확한가?" → 연도 포함 필수
+"감정이 보이는가?" → 물리적 표현으로
+"빛이 어디서 오는가?" → 조명 방향 명시
+"이 장면이 왜 중요한가?" → 감정적 무게 전달
+
+
+이 지침서를 따르면 일관되게 고품질의 이미지 프롬프트를 작성해줘.
+
+
+만들어진 프롬프트는 창의 크기가 커지는게 아니라 스크롤하여 볼수 있도록 창의 크기는 고정해줘.

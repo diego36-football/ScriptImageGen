@@ -148,11 +148,10 @@ function CharacterCard({
   onUpdatePrompt,
 }: {
   character: Character;
-  onGenerateImage: (aspectRatio: AspectRatio) => void;
+  onGenerateImage: () => void;
   onUpdatePrompt: (prompt: string) => void;
 }) {
   const isCurrentlyGenerating = character.status === "generating";
-  const [aspectRatio, setAspectRatio] = useState<AspectRatio>("1:1");
   const [editPrompt, setEditPrompt] = useState(character.imagePrompt);
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   
@@ -302,23 +301,6 @@ function CharacterCard({
           </div>
         </div>
 
-        <div className="space-y-2">
-          <div className="flex items-center gap-2">
-            <RatioIcon className="h-4 w-4 text-muted-foreground" />
-            <Select value={aspectRatio} onValueChange={(v) => setAspectRatio(v as AspectRatio)}>
-              <SelectTrigger className="flex-1" data-testid={`select-aspect-ratio-${character.id}`}>
-                <SelectValue placeholder="비율 선택" />
-              </SelectTrigger>
-              <SelectContent>
-                {ASPECT_RATIOS.map((ratio) => (
-                  <SelectItem key={ratio.value} value={ratio.value}>
-                    {ratio.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        </div>
       </CardContent>
       
       <div className="p-4 pt-0">
@@ -336,7 +318,7 @@ function CharacterCard({
             <Button
               variant="secondary"
               className="flex-1"
-              onClick={() => onGenerateImage(aspectRatio)}
+              onClick={onGenerateImage}
               disabled={isCurrentlyGenerating}
               data-testid={`button-regenerate-character-${character.id}`}
             >
@@ -347,7 +329,7 @@ function CharacterCard({
         ) : (
           <Button
             className="w-full"
-            onClick={() => onGenerateImage(aspectRatio)}
+            onClick={onGenerateImage}
             disabled={isCurrentlyGenerating}
             data-testid={`button-generate-character-${character.id}`}
           >
@@ -816,7 +798,8 @@ export default function Home() {
   const [stage, setStage] = useState<"character-setup" | "scene-generation">("character-setup");
   const [mainScript, setMainScript] = useState("");
   const [characters, setCharacters] = useState<Character[]>([]);
-  const [globalAspectRatio, setGlobalAspectRatio] = useState<AspectRatio>("16:9");
+  const [globalCharacterAspectRatio, setGlobalCharacterAspectRatio] = useState<AspectRatio>("1:1");
+  const [globalSceneAspectRatio, setGlobalSceneAspectRatio] = useState<AspectRatio>("16:9");
   const [scenes, setScenes] = useState<Scene[]>(
     Array.from({ length: 20 }, (_, i) => ({
       id: `scene-${i + 1}`,
@@ -1075,7 +1058,7 @@ export default function Home() {
     generateSceneImageMutation.mutate({
       sceneId: scene.id,
       prompt: scene.imagePrompt,
-      aspectRatio: globalAspectRatio,
+      aspectRatio: globalSceneAspectRatio,
       characterReferences,
     });
   };
@@ -1191,9 +1174,45 @@ export default function Home() {
                   <h2 className="text-xl font-semibold" data-testid="text-character-count">
                     추출된 등장인물 ({characters.length}명)
                   </h2>
-                  <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                    <CheckCircle2 className="h-4 w-4 text-green-500" />
-                    <span>{completedCharacters}명 이미지 생성 완료</span>
+                  <div className="flex items-center gap-4">
+                    <div className="flex items-center gap-2">
+                      <RatioIcon className="h-4 w-4 text-muted-foreground" />
+                      <span className="text-sm text-muted-foreground">전체 비율:</span>
+                      <Select 
+                        value={globalCharacterAspectRatio} 
+                        onValueChange={(v) => setGlobalCharacterAspectRatio(v as AspectRatio)}
+                      >
+                        <SelectTrigger className="w-32" data-testid="select-global-character-aspect-ratio">
+                          <SelectValue placeholder="비율 선택" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {ASPECT_RATIOS.map((ratio) => (
+                            <SelectItem key={ratio.value} value={ratio.value}>
+                              {ratio.label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <Button
+                      variant="outline"
+                      onClick={() => {
+                        characters
+                          .filter((c) => c.status !== "generating" && c.status !== "completed")
+                          .forEach((character) => {
+                            handleGenerateCharacterImage(character, globalCharacterAspectRatio);
+                          });
+                      }}
+                      disabled={characters.every((c) => c.status === "generating" || c.status === "completed")}
+                      data-testid="button-generate-all-characters"
+                    >
+                      <ImageIcon className="mr-2 h-4 w-4" />
+                      전체 생성
+                    </Button>
+                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                      <CheckCircle2 className="h-4 w-4 text-green-500" />
+                      <span>{completedCharacters}명 이미지 생성 완료</span>
+                    </div>
                   </div>
                 </div>
                 
@@ -1202,7 +1221,7 @@ export default function Home() {
                     <CharacterCard
                       key={character.id}
                       character={character}
-                      onGenerateImage={(aspectRatio) => handleGenerateCharacterImage(character, aspectRatio)}
+                      onGenerateImage={() => handleGenerateCharacterImage(character, globalCharacterAspectRatio)}
                       onUpdatePrompt={(prompt) => handleUpdateCharacterPrompt(character.id, prompt)}
                     />
                   ))}
@@ -1235,10 +1254,10 @@ export default function Home() {
                       <RatioIcon className="h-4 w-4 text-muted-foreground" />
                       <span className="text-sm text-muted-foreground">전체 비율:</span>
                       <Select 
-                        value={globalAspectRatio} 
-                        onValueChange={(v) => setGlobalAspectRatio(v as AspectRatio)}
+                        value={globalSceneAspectRatio} 
+                        onValueChange={(v) => setGlobalSceneAspectRatio(v as AspectRatio)}
                       >
-                        <SelectTrigger className="w-40" data-testid="select-global-aspect-ratio">
+                        <SelectTrigger className="w-40" data-testid="select-global-scene-aspect-ratio">
                           <SelectValue placeholder="비율 선택" />
                         </SelectTrigger>
                         <SelectContent>
