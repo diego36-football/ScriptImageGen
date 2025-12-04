@@ -1,6 +1,6 @@
-import type { Express } from "express";
+import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
-import { randomUUID } from "crypto";
+import { randomUUID, createHash } from "crypto";
 import { 
   analyzeScriptAndExtractCharacters, 
   generateSceneImagePrompt, 
@@ -18,12 +18,62 @@ import {
   type Character 
 } from "@shared/schema";
 
+function hashPassword(password: string): string {
+  return createHash('sha256').update(password).digest('hex');
+}
+
+function requireAuth(req: Request, res: Response, next: NextFunction) {
+  if (req.session?.isAuthenticated) {
+    next();
+  } else {
+    res.status(401).json({ error: "인증이 필요합니다" });
+  }
+}
+
 export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
   
-  app.post("/api/analyze-script", async (req, res) => {
+  const APP_PASSWORD = process.env.APP_PASSWORD || "admin123";
+  const hashedPassword = hashPassword(APP_PASSWORD);
+
+  app.post("/api/auth/login", async (req, res) => {
+    try {
+      const { password } = req.body;
+      
+      if (!password) {
+        return res.status(400).json({ error: "비밀번호를 입력해주세요" });
+      }
+
+      const inputHash = hashPassword(password);
+      
+      if (inputHash === hashedPassword) {
+        req.session.isAuthenticated = true;
+        res.json({ success: true, message: "로그인 성공" });
+      } else {
+        res.status(401).json({ error: "비밀번호가 올바르지 않습니다" });
+      }
+    } catch (error) {
+      console.error("Login error:", error);
+      res.status(500).json({ error: "로그인 처리 중 오류가 발생했습니다" });
+    }
+  });
+
+  app.post("/api/auth/logout", (req, res) => {
+    req.session.destroy((err) => {
+      if (err) {
+        return res.status(500).json({ error: "로그아웃 실패" });
+      }
+      res.json({ success: true, message: "로그아웃 성공" });
+    });
+  });
+
+  app.get("/api/auth/check", (req, res) => {
+    res.json({ isAuthenticated: !!req.session?.isAuthenticated });
+  });
+
+  app.post("/api/analyze-script", requireAuth, async (req, res) => {
     try {
       const parsed = analyzeScriptRequestSchema.safeParse(req.body);
       if (!parsed.success) {
@@ -49,7 +99,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/generate-image", async (req, res) => {
+  app.post("/api/generate-image", requireAuth, async (req, res) => {
     try {
       const parsed = generateImageRequestSchema.safeParse(req.body);
       if (!parsed.success) {
@@ -72,7 +122,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/generate-scene-prompt", async (req, res) => {
+  app.post("/api/generate-scene-prompt", requireAuth, async (req, res) => {
     try {
       const parsed = generateScenePromptRequestSchema.safeParse(req.body);
       if (!parsed.success) {
@@ -88,7 +138,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/split-script", async (req, res) => {
+  app.post("/api/split-script", requireAuth, async (req, res) => {
     try {
       const parsed = splitScriptRequestSchema.safeParse(req.body);
       if (!parsed.success) {
@@ -104,7 +154,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/edit-image", async (req, res) => {
+  app.post("/api/edit-image", requireAuth, async (req, res) => {
     try {
       const parsed = editImageRequestSchema.safeParse(req.body);
       if (!parsed.success) {
