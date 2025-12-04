@@ -168,7 +168,16 @@ IMPORTANT: Characters must match their exact appearance descriptions from the ch
     if (rawJson) {
       const result = JSON.parse(rawJson);
       const characterIds = characters
-        .filter((c) => result.characterNames.includes(c.name))
+        .filter((c) => {
+          const charNameLower = c.name.toLowerCase();
+          return result.characterNames.some((returnedName: string) => {
+            const returnedLower = returnedName.toLowerCase();
+            return charNameLower.includes(returnedLower) || 
+                   returnedLower.includes(charNameLower) ||
+                   charNameLower.startsWith(returnedLower) ||
+                   returnedLower.startsWith(charNameLower);
+          });
+        })
         .map((c) => c.id);
       return { prompt: result.prompt, characterIds };
     }

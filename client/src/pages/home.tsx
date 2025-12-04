@@ -1100,7 +1100,16 @@ export default function Home() {
     onSuccess: ({ sceneSegments, characterData }: { sceneSegments: { sceneNumber: number; script: string; characterNames: string[] }[]; characterData: Character[] }) => {
       const newScenes: Scene[] = sceneSegments.map((sceneData, index) => {
         const matchingCharacterIds = characterData
-          .filter((c) => sceneData.characterNames.includes(c.name))
+          .filter((c) => {
+            const charNameLower = c.name.toLowerCase();
+            return sceneData.characterNames.some((returnedName) => {
+              const returnedLower = returnedName.toLowerCase();
+              return charNameLower.includes(returnedLower) || 
+                     returnedLower.includes(charNameLower) ||
+                     charNameLower.startsWith(returnedLower) ||
+                     returnedLower.startsWith(charNameLower);
+            });
+          })
           .map((c) => c.id);
         return {
           id: `scene_${Date.now()}_${index}_${Math.random().toString(36).substr(2, 9)}`,
