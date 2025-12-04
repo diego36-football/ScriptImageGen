@@ -130,6 +130,90 @@ Reference images of these characters will be provided to maintain visual consist
   }
 }
 
+export interface SceneSegment {
+  sceneNumber: number;
+  script: string;
+  characterNames: string[];
+}
+
+export async function splitScriptIntoScenes(
+  script: string,
+  characterNames: string[]
+): Promise<SceneSegment[]> {
+  const systemPrompt = `You are an expert script analyzer specializing in dividing scripts into distinct scenes.
+
+Your task is to divide the given script into exactly 20 scenes. Each scene should:
+1. Capture a distinct moment, action, or beat in the story
+2. Be self-contained enough to generate a meaningful image
+3. Include relevant character names from the provided list
+4. Maintain narrative flow when read in sequence
+
+Available characters: ${characterNames.join(", ")}
+
+IMPORTANT GUIDELINES:
+- Divide the script into EXACTLY 20 scenes, no more, no less
+- Each scene should be a meaningful segment that can be visualized
+- Include character names that appear or are referenced in each scene
+- Preserve the original Korean text, do not translate
+- Each scene script should be concise but include key details for visualization
+
+Respond with a JSON array of 20 scenes:
+[
+  {
+    "sceneNumber": 1,
+    "script": "장면의 스크립트 내용...",
+    "characterNames": ["캐릭터1", "캐릭터2"]
+  },
+  ...
+]`;
+
+  try {
+    const response = await ai.models.generateContent({
+      model: "gemini-2.5-flash",
+      config: {
+        systemInstruction: systemPrompt,
+        responseMimeType: "application/json",
+        responseSchema: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              sceneNumber: { type: "number" },
+              script: { type: "string" },
+              characterNames: {
+                type: "array",
+                items: { type: "string" },
+              },
+            },
+            required: ["sceneNumber", "script", "characterNames"],
+          },
+        },
+      },
+      contents: `다음 스크립트를 정확히 20개의 장면으로 나누어주세요:\n\n${script}`,
+    });
+
+    const rawJson = response.text;
+    if (rawJson) {
+      const scenes = JSON.parse(rawJson);
+      if (scenes.length === 20) {
+        return scenes;
+      }
+      while (scenes.length < 20) {
+        scenes.push({
+          sceneNumber: scenes.length + 1,
+          script: "",
+          characterNames: [],
+        });
+      }
+      return scenes.slice(0, 20);
+    }
+    throw new Error("Empty response from model");
+  } catch (error) {
+    console.error("Failed to split script:", error);
+    throw new Error(`스크립트 분할 실패: ${error}`);
+  }
+}
+
 export type AspectRatio = "1:1" | "16:9" | "9:16" | "4:3" | "3:4";
 
 interface ImagePart {

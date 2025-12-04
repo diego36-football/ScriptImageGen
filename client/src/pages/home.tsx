@@ -812,6 +812,44 @@ export default function Home() {
     }))
   );
 
+  const splitScriptMutation = useMutation({
+    mutationFn: async ({ script, characterNames, characterData }: { script: string; characterNames: string[]; characterData: Character[] }) => {
+      const response = await apiRequest("POST", "/api/split-script", { script, characterNames });
+      const sceneSegments = await response.json();
+      return { sceneSegments, characterData };
+    },
+    onSuccess: ({ sceneSegments, characterData }: { sceneSegments: { sceneNumber: number; script: string; characterNames: string[] }[]; characterData: Character[] }) => {
+      setScenes((prev) =>
+        prev.map((scene, index) => {
+          const sceneData = sceneSegments[index];
+          if (sceneData) {
+            const matchingCharacterIds = characterData
+              .filter((c) => sceneData.characterNames.includes(c.name))
+              .map((c) => c.id);
+            return {
+              ...scene,
+              script: sceneData.script,
+              characterIds: matchingCharacterIds,
+              status: sceneData.script ? ("pending" as const) : ("empty" as const),
+            };
+          }
+          return scene;
+        })
+      );
+      toast({
+        title: "장면 분할 완료",
+        description: "스크립트가 20개의 장면으로 분할되었습니다.",
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "장면 분할 실패",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
   const analyzeScriptMutation = useMutation({
     mutationFn: async (script: string) => {
       const response = await apiRequest("POST", "/api/analyze-script", { script });
@@ -821,7 +859,12 @@ export default function Home() {
       setCharacters(data);
       toast({
         title: "분석 완료",
-        description: `${data.length}명의 등장인물을 추출했습니다.`,
+        description: `${data.length}명의 등장인물을 추출했습니다. 장면 분할 중...`,
+      });
+      splitScriptMutation.mutate({
+        script: mainScript,
+        characterNames: data.map((c) => c.name),
+        characterData: data,
       });
     },
     onError: (error: Error) => {
@@ -1149,13 +1192,18 @@ export default function Home() {
                   </span>
                   <Button
                     onClick={handleAnalyzeScript}
-                    disabled={analyzeScriptMutation.isPending || !mainScript.trim()}
+                    disabled={analyzeScriptMutation.isPending || splitScriptMutation.isPending || !mainScript.trim()}
                     data-testid="button-analyze-script"
                   >
                     {analyzeScriptMutation.isPending ? (
                       <>
                         <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                        분석 중...
+                        등장인물 분석 중...
+                      </>
+                    ) : splitScriptMutation.isPending ? (
+                      <>
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                        장면 분할 중...
                       </>
                     ) : (
                       <>

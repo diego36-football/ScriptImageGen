@@ -68,6 +68,19 @@ export const generateScenePromptRequestSchema = z.object({
 });
 export type GenerateScenePromptRequest = z.infer<typeof generateScenePromptRequestSchema>;
 
+export const splitScriptRequestSchema = z.object({
+  script: z.string().min(1, "스크립트를 입력해주세요"),
+  characterNames: z.array(z.string()),
+});
+export type SplitScriptRequest = z.infer<typeof splitScriptRequestSchema>;
+
+export const sceneSegmentSchema = z.object({
+  sceneNumber: z.number(),
+  script: z.string(),
+  characterNames: z.array(z.string()),
+});
+export type SceneSegment = z.infer<typeof sceneSegmentSchema>;
+
 export const users = null;
 export const insertUserSchema = z.object({
   username: z.string(),

@@ -5,12 +5,14 @@ import {
   analyzeScriptAndExtractCharacters, 
   generateSceneImagePrompt, 
   generateImage,
+  splitScriptIntoScenes,
   type AspectRatio
 } from "./gemini";
 import { 
   analyzeScriptRequestSchema, 
   generateImageRequestSchema,
   generateScenePromptRequestSchema,
+  splitScriptRequestSchema,
   type Character 
 } from "@shared/schema";
 
@@ -81,6 +83,22 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Scene prompt generation error:", error);
       res.status(500).json({ error: error instanceof Error ? error.message : "장면 프롬프트 생성 실패" });
+    }
+  });
+
+  app.post("/api/split-script", async (req, res) => {
+    try {
+      const parsed = splitScriptRequestSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: parsed.error.message });
+      }
+
+      const scenes = await splitScriptIntoScenes(parsed.data.script, parsed.data.characterNames);
+
+      res.json(scenes);
+    } catch (error) {
+      console.error("Script split error:", error);
+      res.status(500).json({ error: error instanceof Error ? error.message : "스크립트 분할 실패" });
     }
   });
 
