@@ -76,12 +76,32 @@ Preferred communication style: Simple, everyday language.
 
 ### Authentication and Authorization
 
-**Current State**: No authentication implemented
+**Implementation**: Replit Auth with Google Login Support
 
-**Design Notes**:
-- Dependencies included for future auth implementation (passport, express-session)
-- Session store configured (connect-pg-simple for PostgreSQL sessions)
-- Session middleware placeholder in server setup
+**Key Features**:
+- OpenID Connect (OIDC) authentication via Replit Identity
+- Supports Google, GitHub, X, Apple, and email/password login
+- PostgreSQL session storage for persistent sessions
+- Per-user API key storage (encrypted in database)
+
+**Auth Flow**:
+1. Unauthenticated users see Landing page (`/`) with login button
+2. `/api/login` initiates OAuth flow with Replit/Google
+3. `/api/callback` handles OAuth response and creates session
+4. Authenticated users see Home page with API key setup dialog
+5. `/api/logout` destroys session and redirects to Replit logout
+
+**Key Files**:
+- `server/replitAuth.ts` - Passport/OIDC configuration, session middleware
+- `server/storage.ts` - User CRUD operations, API key storage
+- `client/src/hooks/useAuth.ts` - Auth state management hook
+- `client/src/pages/landing.tsx` - Login page for unauthenticated users
+
+**Security Notes**:
+- API keys stored server-side, never exposed to frontend
+- Session cookies: secure in production, relaxed for local dev
+- API key validation: must start with "AIza" and be 30+ characters
+- All API routes protected with `isAuthenticated` middleware
 
 ### External Dependencies
 
@@ -89,7 +109,7 @@ Preferred communication style: Simple, everyday language.
 - Primary AI service for script analysis
 - Character extraction with detailed descriptions
 - Image generation capabilities
-- Configured via `GEMINI_API_KEY` environment variable
+- Configured via per-user API key (stored in database after login)
 
 **Neon Database** (`@neondatabase/serverless`):
 - Serverless PostgreSQL database (configured but not actively used)
