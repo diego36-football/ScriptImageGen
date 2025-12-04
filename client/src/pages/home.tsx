@@ -1686,6 +1686,17 @@ export default function Home() {
               </div>
               <ThemeToggle />
               
+              <Button
+                variant={hasApiKey ? "outline" : "default"}
+                size="sm"
+                onClick={() => setIsApiKeyDialogOpen(true)}
+                className="gap-2"
+                data-testid="button-api-key-header"
+              >
+                <Key className="h-4 w-4" />
+                {hasApiKey ? "API 키 변경" : "API 키 설정"}
+              </Button>
+              
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button variant="ghost" size="icon" className="relative" data-testid="button-user-menu">
@@ -2028,17 +2039,7 @@ export default function Home() {
         </Tabs>
       </main>
 
-      <Dialog open={isApiKeyDialogOpen} onOpenChange={(open) => {
-        if (!open && !hasApiKey) {
-          toast({
-            title: "API 키 필요",
-            description: "이미지 생성을 위해 Google Gemini API 키가 필요합니다.",
-            variant: "destructive",
-          });
-          return;
-        }
-        setIsApiKeyDialogOpen(open);
-      }}>
+      <Dialog open={isApiKeyDialogOpen} onOpenChange={setIsApiKeyDialogOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
@@ -2081,15 +2082,13 @@ export default function Home() {
             )}
           </div>
           <DialogFooter>
-            {hasApiKey && (
-              <Button
-                variant="outline"
-                onClick={() => setIsApiKeyDialogOpen(false)}
-                data-testid="button-cancel-api-key"
-              >
-                취소
-              </Button>
-            )}
+            <Button
+              variant="outline"
+              onClick={() => setIsApiKeyDialogOpen(false)}
+              data-testid="button-cancel-api-key"
+            >
+              닫기
+            </Button>
             <Button
               onClick={() => saveApiKeyMutation.mutate(apiKeyInput)}
               disabled={!apiKeyInput.trim() || saveApiKeyMutation.isPending}
