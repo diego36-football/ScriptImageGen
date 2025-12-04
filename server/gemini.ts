@@ -364,3 +364,80 @@ IMPORTANT: Use the provided character reference images to maintain visual consis
     throw new Error(`이미지 생성 실패: ${error}`);
   }
 }
+
+export async function editImage(
+  sourceImageUrl: string,
+  editInstruction: string,
+  aspectRatio: AspectRatio = "1:1"
+): Promise<string> {
+  try {
+    const imagePath = sourceImageUrl.startsWith("/uploads/") 
+      ? path.join(process.cwd(), sourceImageUrl)
+      : sourceImageUrl;
+    
+    if (!fs.existsSync(imagePath)) {
+      throw new Error("원본 이미지를 찾을 수 없습니다");
+    }
+    
+    const imageData = fs.readFileSync(imagePath);
+    const base64Data = imageData.toString("base64");
+    
+    const contentParts: ContentPart[] = [
+      { 
+        text: `Edit this image with the following instruction. Keep the overall composition and character appearance consistent, only make the requested changes:
+
+EDIT INSTRUCTION: ${editInstruction}
+
+Important: Maintain the same art style, character features, and quality as the original image.` 
+      },
+      {
+        inlineData: {
+          mimeType: "image/png",
+          data: base64Data,
+        },
+      },
+    ];
+    
+    const response = await ai.models.generateContent({
+      model: "gemini-2.5-flash-image",
+      contents: contentParts,
+      config: {
+        responseModalities: ["TEXT", "IMAGE"],
+        imageConfig: {
+          aspectRatio: aspectRatio,
+        },
+      },
+    });
+
+    const candidates = response.candidates;
+    if (!candidates || candidates.length === 0) {
+      throw new Error("No candidates in response");
+    }
+
+    const content = candidates[0].content;
+    if (!content || !content.parts) {
+      throw new Error("No content in response");
+    }
+
+    for (const part of content.parts) {
+      if (part.inlineData && part.inlineData.data) {
+        const editedImageData = Buffer.from(part.inlineData.data, "base64");
+        const fileName = `edited_${Date.now()}_${Math.random().toString(36).substr(2, 9)}.png`;
+        const uploadsDir = path.join(process.cwd(), "uploads");
+        
+        if (!fs.existsSync(uploadsDir)) {
+          fs.mkdirSync(uploadsDir, { recursive: true });
+        }
+        
+        const filePath = path.join(uploadsDir, fileName);
+        fs.writeFileSync(filePath, editedImageData);
+        return `/uploads/${fileName}`;
+      }
+    }
+    
+    throw new Error("No image data in response");
+  } catch (error) {
+    console.error("Failed to edit image:", error);
+    throw new Error(`이미지 수정 실패: ${error}`);
+  }
+}

@@ -33,7 +33,8 @@ import {
   Plus,
   Minus,
   DollarSign,
-  TrendingUp
+  TrendingUp,
+  Wand2
 } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import type { Character, Scene, AspectRatio, CharacterReference } from "@shared/schema";
@@ -245,16 +246,22 @@ function CharacterCard({
   character, 
   onGenerateImage, 
   onUpdatePrompt,
+  onEditImage,
   onDelete,
+  isEditing,
 }: {
   character: Character;
   onGenerateImage: () => void;
   onUpdatePrompt: (prompt: string) => void;
+  onEditImage: (instruction: string) => void;
   onDelete: () => void;
+  isEditing?: boolean;
 }) {
   const isCurrentlyGenerating = character.status === "generating";
   const [editPrompt, setEditPrompt] = useState(character.imagePrompt);
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
+  const [isEditImageDialogOpen, setIsEditImageDialogOpen] = useState(false);
+  const [editImageInstruction, setEditImageInstruction] = useState("");
   
   const getStatusBadge = () => {
     switch (character.status) {
@@ -305,6 +312,14 @@ function CharacterCard({
   const handleSavePrompt = () => {
     onUpdatePrompt(editPrompt);
     setIsEditDialogOpen(false);
+  };
+
+  const handleEditImage = () => {
+    if (editImageInstruction.trim()) {
+      onEditImage(editImageInstruction);
+      setEditImageInstruction("");
+      setIsEditImageDialogOpen(false);
+    }
   };
 
   return (
@@ -421,26 +436,88 @@ function CharacterCard({
       
       <div className="p-4 pt-0">
         {character.status === "completed" ? (
-          <div className="flex gap-2">
-            <Button 
-              variant="outline" 
-              className="flex-1"
-              onClick={handleDownload}
-              data-testid={`button-download-character-${character.id}`}
-            >
-              <Download className="mr-2 h-4 w-4" />
-              다운로드
-            </Button>
-            <Button
-              variant="secondary"
-              className="flex-1"
-              onClick={onGenerateImage}
-              disabled={isCurrentlyGenerating}
-              data-testid={`button-regenerate-character-${character.id}`}
-            >
-              <ImageIcon className="mr-2 h-4 w-4" />
-              재생성
-            </Button>
+          <div className="space-y-2">
+            <div className="flex gap-2">
+              <Button 
+                variant="outline" 
+                className="flex-1"
+                onClick={handleDownload}
+                data-testid={`button-download-character-${character.id}`}
+              >
+                <Download className="mr-2 h-4 w-4" />
+                다운로드
+              </Button>
+              <Button
+                variant="secondary"
+                className="flex-1"
+                onClick={onGenerateImage}
+                disabled={isCurrentlyGenerating || isEditing}
+                data-testid={`button-regenerate-character-${character.id}`}
+              >
+                <ImageIcon className="mr-2 h-4 w-4" />
+                재생성
+              </Button>
+            </div>
+            <Dialog open={isEditImageDialogOpen} onOpenChange={setIsEditImageDialogOpen}>
+              <DialogTrigger asChild>
+                <Button
+                  variant="outline"
+                  className="w-full"
+                  disabled={isEditing}
+                  data-testid={`button-edit-image-character-${character.id}`}
+                >
+                  {isEditing ? (
+                    <>
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      이미지 수정중...
+                    </>
+                  ) : (
+                    <>
+                      <Wand2 className="mr-2 h-4 w-4" />
+                      이미지 수정
+                    </>
+                  )}
+                </Button>
+              </DialogTrigger>
+              <DialogContent className="max-w-lg">
+                <DialogHeader>
+                  <DialogTitle className="flex items-center gap-2">
+                    <Wand2 className="h-5 w-5" />
+                    {character.name} - 이미지 수정
+                  </DialogTitle>
+                </DialogHeader>
+                <div className="space-y-4">
+                  <div className="rounded-lg border bg-muted/50 p-3">
+                    <p className="text-sm text-muted-foreground">
+                      현재 이미지를 기반으로 수정할 내용을 입력하세요.
+                    </p>
+                    <p className="text-xs text-muted-foreground mt-1">
+                      예: "표정을 슬프게 변경", "배경을 바다로 변경", "옷 색상을 빨간색으로"
+                    </p>
+                  </div>
+                  <Textarea
+                    value={editImageInstruction}
+                    onChange={(e) => setEditImageInstruction(e.target.value)}
+                    className="min-h-[100px]"
+                    placeholder="수정할 내용을 입력하세요..."
+                    data-testid={`textarea-edit-image-${character.id}`}
+                  />
+                </div>
+                <DialogFooter>
+                  <Button variant="outline" onClick={() => setIsEditImageDialogOpen(false)}>
+                    취소
+                  </Button>
+                  <Button 
+                    onClick={handleEditImage}
+                    disabled={!editImageInstruction.trim()}
+                    data-testid={`button-confirm-edit-image-${character.id}`}
+                  >
+                    <Wand2 className="mr-2 h-4 w-4" />
+                    수정 적용
+                  </Button>
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
           </div>
         ) : (
           <Button
@@ -474,8 +551,10 @@ function ScenePanel({
   onPromptChange,
   onGeneratePrompt,
   onGenerateImage,
+  onEditImage,
   onCharacterChange,
   onDelete,
+  isEditing,
 }: {
   scene: Scene;
   characters: Character[];
@@ -483,8 +562,10 @@ function ScenePanel({
   onPromptChange: (prompt: string) => void;
   onGeneratePrompt: () => void;
   onGenerateImage: () => void;
+  onEditImage: (instruction: string) => void;
   onCharacterChange: (characterIds: string[]) => void;
   onDelete: () => void;
+  isEditing?: boolean;
 }) {
   const isCurrentlyGenerating = scene.status === "generating";
   const sceneCharacters = characters.filter((c) => scene.characterIds.includes(c.id));
@@ -493,6 +574,8 @@ function ScenePanel({
   const [isEditingPrompt, setIsEditingPrompt] = useState(false);
   const [editPrompt, setEditPrompt] = useState(scene.imagePrompt || "");
   const [isCharacterPopoverOpen, setIsCharacterPopoverOpen] = useState(false);
+  const [isEditImageDialogOpen, setIsEditImageDialogOpen] = useState(false);
+  const [editImageInstruction, setEditImageInstruction] = useState("");
 
   const handleAddCharacter = (characterId: string) => {
     onCharacterChange([...scene.characterIds, characterId]);
@@ -553,6 +636,14 @@ function ScenePanel({
   const handleSavePrompt = () => {
     onPromptChange(editPrompt);
     setIsEditingPrompt(false);
+  };
+
+  const handleEditImage = () => {
+    if (editImageInstruction.trim()) {
+      onEditImage(editImageInstruction);
+      setEditImageInstruction("");
+      setIsEditImageDialogOpen(false);
+    }
   };
 
   return (
@@ -813,28 +904,90 @@ function ScenePanel({
               </div>
             </div>
 
-            <div className="flex gap-2">
+            <div className="space-y-2">
               {scene.status === "completed" ? (
                 <>
-                  <Button
-                    variant="outline"
-                    className="flex-1"
-                    onClick={handleDownload}
-                    data-testid={`button-download-scene-${scene.id}`}
-                  >
-                    <Download className="mr-2 h-4 w-4" />
-                    다운로드
-                  </Button>
-                  <Button
-                    variant="secondary"
-                    className="flex-1"
-                    onClick={onGenerateImage}
-                    disabled={isCurrentlyGenerating}
-                    data-testid={`button-regenerate-scene-${scene.id}`}
-                  >
-                    <ImageIcon className="mr-2 h-4 w-4" />
-                    재생성
-                  </Button>
+                  <div className="flex gap-2">
+                    <Button
+                      variant="outline"
+                      className="flex-1"
+                      onClick={handleDownload}
+                      data-testid={`button-download-scene-${scene.id}`}
+                    >
+                      <Download className="mr-2 h-4 w-4" />
+                      다운로드
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      className="flex-1"
+                      onClick={onGenerateImage}
+                      disabled={isCurrentlyGenerating || isEditing}
+                      data-testid={`button-regenerate-scene-${scene.id}`}
+                    >
+                      <ImageIcon className="mr-2 h-4 w-4" />
+                      재생성
+                    </Button>
+                  </div>
+                  <Dialog open={isEditImageDialogOpen} onOpenChange={setIsEditImageDialogOpen}>
+                    <DialogTrigger asChild>
+                      <Button
+                        variant="outline"
+                        className="w-full"
+                        disabled={isEditing}
+                        data-testid={`button-edit-image-scene-${scene.id}`}
+                      >
+                        {isEditing ? (
+                          <>
+                            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                            이미지 수정중...
+                          </>
+                        ) : (
+                          <>
+                            <Wand2 className="mr-2 h-4 w-4" />
+                            이미지 수정
+                          </>
+                        )}
+                      </Button>
+                    </DialogTrigger>
+                    <DialogContent className="max-w-lg">
+                      <DialogHeader>
+                        <DialogTitle className="flex items-center gap-2">
+                          <Wand2 className="h-5 w-5" />
+                          장면 {scene.index + 1} - 이미지 수정
+                        </DialogTitle>
+                      </DialogHeader>
+                      <div className="space-y-4">
+                        <div className="rounded-lg border bg-muted/50 p-3">
+                          <p className="text-sm text-muted-foreground">
+                            현재 이미지를 기반으로 수정할 내용을 입력하세요.
+                          </p>
+                          <p className="text-xs text-muted-foreground mt-1">
+                            예: "표정을 슬프게 변경", "배경을 밤으로 변경", "조명을 어둡게"
+                          </p>
+                        </div>
+                        <Textarea
+                          value={editImageInstruction}
+                          onChange={(e) => setEditImageInstruction(e.target.value)}
+                          className="min-h-[100px]"
+                          placeholder="수정할 내용을 입력하세요..."
+                          data-testid={`textarea-edit-image-scene-${scene.id}`}
+                        />
+                      </div>
+                      <DialogFooter>
+                        <Button variant="outline" onClick={() => setIsEditImageDialogOpen(false)}>
+                          취소
+                        </Button>
+                        <Button 
+                          onClick={handleEditImage}
+                          disabled={!editImageInstruction.trim()}
+                          data-testid={`button-confirm-edit-image-scene-${scene.id}`}
+                        >
+                          <Wand2 className="mr-2 h-4 w-4" />
+                          수정 적용
+                        </Button>
+                      </DialogFooter>
+                    </DialogContent>
+                  </Dialog>
                 </>
               ) : (
                 <Button
@@ -1115,6 +1268,104 @@ export default function Home() {
     },
   });
 
+  const editCharacterImageMutation = useMutation({
+    mutationFn: async ({ 
+      characterId, 
+      sourceImageUrl, 
+      editInstruction, 
+      aspectRatio 
+    }: { 
+      characterId: string; 
+      sourceImageUrl: string; 
+      editInstruction: string; 
+      aspectRatio: AspectRatio;
+    }) => {
+      const response = await apiRequest("POST", "/api/edit-image", { 
+        sourceImageUrl,
+        editInstruction,
+        characterId,
+        aspectRatio,
+      });
+      return response.json();
+    },
+    onSuccess: (data: { imageUrl: string; characterId: string }) => {
+      setCharacters((prev) =>
+        prev.map((c) =>
+          c.id === data.characterId
+            ? { ...c, generatedImageUrl: data.imageUrl, status: "completed" as const }
+            : c
+        )
+      );
+      toast({
+        title: "이미지 수정 완료",
+        description: "캐릭터 이미지가 수정되었습니다.",
+      });
+    },
+    onError: (error: Error, variables) => {
+      setCharacters((prev) =>
+        prev.map((c) =>
+          c.id === variables.characterId
+            ? { ...c, status: "completed" as const }
+            : c
+        )
+      );
+      toast({
+        title: "이미지 수정 실패",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
+  const editSceneImageMutation = useMutation({
+    mutationFn: async ({ 
+      sceneId, 
+      sourceImageUrl, 
+      editInstruction, 
+      aspectRatio 
+    }: { 
+      sceneId: string; 
+      sourceImageUrl: string; 
+      editInstruction: string; 
+      aspectRatio: AspectRatio;
+    }) => {
+      const response = await apiRequest("POST", "/api/edit-image", {
+        sourceImageUrl,
+        editInstruction,
+        sceneId,
+        aspectRatio,
+      });
+      return { ...await response.json(), sceneId };
+    },
+    onSuccess: (data: { imageUrl: string; sceneId: string }) => {
+      setScenes((prev) =>
+        prev.map((s) =>
+          s.id === data.sceneId
+            ? { ...s, generatedImageUrl: data.imageUrl, status: "completed" as const }
+            : s
+        )
+      );
+      toast({
+        title: "이미지 수정 완료",
+        description: "장면 이미지가 수정되었습니다.",
+      });
+    },
+    onError: (error: Error, variables) => {
+      setScenes((prev) =>
+        prev.map((s) =>
+          s.id === variables.sceneId
+            ? { ...s, status: "completed" as const }
+            : s
+        )
+      );
+      toast({
+        title: "이미지 수정 실패",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
   const handleAnalyzeScript = () => {
     if (!mainScript.trim()) {
       toast({
@@ -1149,6 +1400,50 @@ export default function Home() {
     toast({
       title: "프롬프트 저장됨",
       description: "이미지 프롬프트가 수정되었습니다.",
+    });
+  };
+
+  const handleEditCharacterImage = (character: Character, instruction: string, aspectRatio: AspectRatio) => {
+    if (!character.generatedImageUrl) {
+      toast({
+        title: "이미지 없음",
+        description: "먼저 이미지를 생성해주세요.",
+        variant: "destructive",
+      });
+      return;
+    }
+    setCharacters((prev) =>
+      prev.map((c) =>
+        c.id === character.id ? { ...c, status: "generating" as const } : c
+      )
+    );
+    editCharacterImageMutation.mutate({
+      characterId: character.id,
+      sourceImageUrl: character.generatedImageUrl,
+      editInstruction: instruction,
+      aspectRatio,
+    });
+  };
+
+  const handleEditSceneImage = (scene: Scene, instruction: string, aspectRatio: AspectRatio) => {
+    if (!scene.generatedImageUrl) {
+      toast({
+        title: "이미지 없음",
+        description: "먼저 이미지를 생성해주세요.",
+        variant: "destructive",
+      });
+      return;
+    }
+    setScenes((prev) =>
+      prev.map((s) =>
+        s.id === scene.id ? { ...s, status: "generating" as const } : s
+      )
+    );
+    editSceneImageMutation.mutate({
+      sceneId: scene.id,
+      sourceImageUrl: scene.generatedImageUrl,
+      editInstruction: instruction,
+      aspectRatio,
     });
   };
 
@@ -1550,7 +1845,9 @@ export default function Home() {
                       character={character}
                       onGenerateImage={() => handleGenerateCharacterImage(character, globalCharacterAspectRatio)}
                       onUpdatePrompt={(prompt) => handleUpdateCharacterPrompt(character.id, prompt)}
+                      onEditImage={(instruction) => handleEditCharacterImage(character, instruction, globalCharacterAspectRatio)}
                       onDelete={() => handleDeleteCharacter(character.id)}
+                      isEditing={editCharacterImageMutation.isPending && editCharacterImageMutation.variables?.characterId === character.id}
                     />
                   ))}
                 </div>
@@ -1628,8 +1925,10 @@ export default function Home() {
                         onPromptChange={(prompt) => handleScenePromptChange(scene.id, prompt)}
                         onGeneratePrompt={() => handleGenerateScenePrompt(scene)}
                         onGenerateImage={() => handleGenerateSceneImage(scene)}
+                        onEditImage={(instruction) => handleEditSceneImage(scene, instruction, globalSceneAspectRatio)}
                         onCharacterChange={(characterIds) => handleSceneCharacterChange(scene.id, characterIds)}
                         onDelete={() => handleDeleteScene(scene.id)}
+                        isEditing={editSceneImageMutation.isPending && editSceneImageMutation.variables?.sceneId === scene.id}
                       />
                     ))}
                   </div>

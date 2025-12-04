@@ -5,6 +5,7 @@ import {
   analyzeScriptAndExtractCharacters, 
   generateSceneImagePrompt, 
   generateImage,
+  editImage,
   splitScriptIntoScenes,
   type AspectRatio
 } from "./gemini";
@@ -13,6 +14,7 @@ import {
   generateImageRequestSchema,
   generateScenePromptRequestSchema,
   splitScriptRequestSchema,
+  editImageRequestSchema,
   type Character 
 } from "@shared/schema";
 
@@ -99,6 +101,31 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Script split error:", error);
       res.status(500).json({ error: error instanceof Error ? error.message : "스크립트 분할 실패" });
+    }
+  });
+
+  app.post("/api/edit-image", async (req, res) => {
+    try {
+      const parsed = editImageRequestSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: parsed.error.message });
+      }
+
+      const aspectRatio = (parsed.data.aspectRatio || "1:1") as AspectRatio;
+      const newImageUrl = await editImage(
+        parsed.data.sourceImageUrl, 
+        parsed.data.editInstruction,
+        aspectRatio
+      );
+
+      res.json({ 
+        imageUrl: newImageUrl,
+        characterId: parsed.data.characterId,
+        sceneId: parsed.data.sceneId,
+      });
+    } catch (error) {
+      console.error("Image edit error:", error);
+      res.status(500).json({ error: error instanceof Error ? error.message : "이미지 수정 실패" });
     }
   });
 

@@ -81,6 +81,15 @@ export const sceneSegmentSchema = z.object({
 });
 export type SceneSegment = z.infer<typeof sceneSegmentSchema>;
 
+export const editImageRequestSchema = z.object({
+  sourceImageUrl: z.string().min(1, "원본 이미지 URL이 필요합니다"),
+  editInstruction: z.string().min(1, "수정 지시사항이 필요합니다"),
+  aspectRatio: aspectRatioSchema.optional().default("1:1"),
+  characterId: z.string().optional(),
+  sceneId: z.string().optional(),
+});
+export type EditImageRequest = z.infer<typeof editImageRequestSchema>;
+
 export const users = null;
 export const insertUserSchema = z.object({
   username: z.string(),
