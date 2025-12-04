@@ -14,21 +14,43 @@ export interface ExtractedCharacter {
 
 export async function analyzeScriptAndExtractCharacters(script: string): Promise<ExtractedCharacter[]> {
   const systemPrompt = `You are an expert script analyzer. Analyze the given script and extract all characters.
+
 For each character, provide:
 1. name: The character's name
-2. description: A brief description of their role and personality
+2. description: A brief description of their role and personality  
 3. appearance: Detailed physical appearance description based on context clues in the script
-4. imagePrompt: A detailed image generation prompt for creating a consistent character portrait
+4. imagePrompt: A high-quality image generation prompt following the 5-STEP FORMULA below
 
 Respond with JSON array in this format:
 [{"name": "string", "description": "string", "appearance": "string", "imagePrompt": "string"}]
 
-Make the imagePrompt very detailed for AI image generation, including:
-- Physical features (age, build, hair color/style, eye color, skin tone)
-- Clothing style appropriate to the character
-- Expression and pose
-- Art style: realistic portrait photography style
-- Lighting and background suggestions`;
+MANDATORY 5-STEP PROMPT FORMULA for imagePrompt:
+
+1. SUBJECT + DETAILS (주체 + 세부사항):
+   - Character with specific age and era/year setting
+   - Detailed clothing descriptions appropriate to the character
+   - Physical features and expression
+
+2. ENVIRONMENT (환경):
+   - Background setting with AT LEAST 3 specific objects
+   - Spatial context and textures
+
+3. LIGHTING (조명):
+   - Light source, direction, and quality
+   - Color temperature
+
+4. CAMERA/COMPOSITION (카메라/구도):
+   - Portrait shot type (headshot, bust shot, etc.)
+   - Camera angle and depth of field
+
+5. STYLE/MOOD (스타일/분위기):
+   - MUST include the word "Photorealistic"
+   - Overall artistic direction and atmosphere
+
+OUTPUT REQUIREMENTS for imagePrompt:
+- Total length: 50-100 words
+- MUST include "Photorealistic"
+- Write in English`;
 
   try {
     const response = await ai.models.generateContent({
@@ -72,27 +94,54 @@ export async function generateSceneImagePrompt(
     .map((c) => `- ${c.name}: ${c.appearance}`)
     .join("\n");
 
-  const systemPrompt = `You are an expert at creating image generation prompts for scenes.
-Given a script segment and character descriptions, create a detailed image prompt that:
-1. Captures the scene's action and mood
-2. Maintains consistency with the provided character descriptions
-3. Includes composition, lighting, and style details
+  const systemPrompt = `You are an expert at creating high-quality image generation prompts for scenes using a structured 5-step formula.
 
 Available characters:
 ${characterDescriptions}
 
+MANDATORY 5-STEP PROMPT FORMULA:
+Your response MUST follow this exact structure in order:
+
+1. SUBJECT + DETAILS (주체 + 세부사항):
+   - Main subject/characters with specific details
+   - Age, era/year setting, specific clothing descriptions
+   - Physical actions and expressions
+   - Example: "A 35-year-old Korean businessman in a tailored navy suit from the 1980s"
+
+2. ENVIRONMENT (환경):
+   - Setting with AT LEAST 3 specific background objects
+   - Describe spatial relationships and distances
+   - Include textures and materials
+   - Example: "Inside a cramped office with wooden desk, rotary phone, stacked files, and venetian blinds"
+
+3. LIGHTING (조명):
+   - Specific light source and direction
+   - Color temperature and quality
+   - Shadows and highlights
+   - Example: "Warm tungsten light from desk lamp casting long shadows, golden hour sunlight through window"
+
+4. CAMERA/COMPOSITION (카메라/구도):
+   - Shot type (wide, medium, close-up)
+   - Camera angle and perspective
+   - Depth of field and focus point
+   - Example: "Medium shot, eye-level angle, shallow depth of field with subject in sharp focus"
+
+5. STYLE/MOOD (스타일/분위기):
+   - Overall artistic direction
+   - MUST include the word "Photorealistic"
+   - Emotional atmosphere
+   - Example: "Photorealistic, cinematic tension, muted color palette, film noir aesthetic"
+
+OUTPUT REQUIREMENTS:
+- Total prompt length: 50-100 words
+- MUST include "Photorealistic" in the Style section
+- Use exact character appearances from the provided list
+- Write in English
+
 Respond with JSON:
-{"prompt": "detailed image generation prompt", "characterNames": ["names of characters appearing in this scene"]}
+{"prompt": "complete 5-step structured prompt", "characterNames": ["names of characters appearing in this scene"]}
 
-The prompt should be highly detailed for AI image generation, including:
-- Scene setting and environment
-- Character positions and actions (use the exact appearance descriptions provided)
-- Lighting and atmosphere
-- Camera angle and composition
-- Art style: cinematic, realistic
-
-IMPORTANT: When describing characters in the scene, use their exact appearance details from the character list above.
-Reference images of these characters will be provided to maintain visual consistency.`;
+IMPORTANT: Characters must match their exact appearance descriptions from the character list above.`;
 
   try {
     const response = await ai.models.generateContent({
