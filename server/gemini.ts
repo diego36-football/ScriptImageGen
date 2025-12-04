@@ -3,7 +3,12 @@ import * as fs from "fs";
 import * as path from "path";
 import type { Character, CharacterReference } from "@shared/schema";
 
-const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY || "" });
+function getAI(apiKey: string): GoogleGenAI {
+  if (!apiKey) {
+    throw new Error("API 키가 필요합니다. 설정에서 Gemini API 키를 입력해주세요.");
+  }
+  return new GoogleGenAI({ apiKey });
+}
 
 export interface ExtractedCharacter {
   name: string;
@@ -12,7 +17,12 @@ export interface ExtractedCharacter {
   imagePrompt: string;
 }
 
-export async function analyzeScriptAndExtractCharacters(script: string): Promise<ExtractedCharacter[]> {
+export async function analyzeScriptAndExtractCharacters(
+  script: string,
+  apiKey: string
+): Promise<ExtractedCharacter[]> {
+  const ai = getAI(apiKey);
+  
   const systemPrompt = `You are an expert script analyzer. Analyze the given script and extract all characters.
 
 For each character, provide:
@@ -88,8 +98,11 @@ OUTPUT REQUIREMENTS for imagePrompt:
 
 export async function generateSceneImagePrompt(
   script: string,
-  characters: Character[]
+  characters: Character[],
+  apiKey: string
 ): Promise<{ prompt: string; characterIds: string[] }> {
+  const ai = getAI(apiKey);
+  
   const characterDescriptions = characters
     .map((c) => `- ${c.name}: ${c.appearance}`)
     .join("\n");
@@ -196,8 +209,11 @@ export interface SceneSegment {
 
 export async function splitScriptIntoScenes(
   script: string,
-  characterNames: string[]
+  characterNames: string[],
+  apiKey: string
 ): Promise<SceneSegment[]> {
+  const ai = getAI(apiKey);
+  
   const systemPrompt = `You are an expert script analyzer specializing in dividing scripts into distinct scenes.
 
 Your task is to divide the given script into natural scenes based on the content structure. Each scene should:
@@ -282,8 +298,11 @@ type ContentPart = ImagePart | TextPart;
 export async function generateImage(
   prompt: string, 
   aspectRatio: AspectRatio = "1:1",
+  apiKey: string,
   characterReferences?: CharacterReference[]
 ): Promise<string> {
+  const ai = getAI(apiKey);
+  
   try {
     const contentParts: ContentPart[] = [];
     
@@ -377,8 +396,11 @@ IMPORTANT: Use the provided character reference images to maintain visual consis
 export async function editImage(
   sourceImageUrl: string,
   editInstruction: string,
-  aspectRatio: AspectRatio = "1:1"
+  aspectRatio: AspectRatio = "1:1",
+  apiKey: string
 ): Promise<string> {
+  const ai = getAI(apiKey);
+  
   try {
     const imagePath = sourceImageUrl.startsWith("/uploads/") 
       ? path.join(process.cwd(), sourceImageUrl)

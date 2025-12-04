@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { apiRequest } from "@/lib/queryClient";
+import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
@@ -9,9 +9,11 @@ import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogTrigger, DialogClose } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogTrigger, DialogClose, DialogDescription } from "@/components/ui/dialog";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/useAuth";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { 
   Users, 
@@ -34,9 +36,13 @@ import {
   Minus,
   DollarSign,
   TrendingUp,
-  Wand2
+  Wand2,
+  LogOut,
+  Key,
+  Settings
 } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import type { Character, Scene, AspectRatio, CharacterReference } from "@shared/schema";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 
@@ -1078,6 +1084,7 @@ function CharacterSidebar({ characters }: { characters: Character[] }) {
 
 export default function Home() {
   const { toast } = useToast();
+  const { user, hasApiKey, logout, isLoading: authLoading } = useAuth();
   
   const [stage, setStage] = useState<"character-setup" | "scene-generation">("character-setup");
   const [mainScript, setMainScript] = useState("");
@@ -1090,6 +1097,38 @@ export default function Home() {
   const [newCharacterDescription, setNewCharacterDescription] = useState("");
   const [newCharacterAppearance, setNewCharacterAppearance] = useState("");
   const [newCharacterPrompt, setNewCharacterPrompt] = useState("");
+  
+  const [isApiKeyDialogOpen, setIsApiKeyDialogOpen] = useState(false);
+  const [apiKeyInput, setApiKeyInput] = useState("");
+
+  useEffect(() => {
+    if (!authLoading && !hasApiKey) {
+      setIsApiKeyDialogOpen(true);
+    }
+  }, [authLoading, hasApiKey]);
+
+  const saveApiKeyMutation = useMutation({
+    mutationFn: async (apiKey: string) => {
+      const response = await apiRequest("POST", "/api/auth/set-api-key", { apiKey });
+      return response.json();
+    },
+    onSuccess: () => {
+      setIsApiKeyDialogOpen(false);
+      setApiKeyInput("");
+      queryClient.invalidateQueries({ queryKey: ["/api/auth/user"] });
+      toast({
+        title: "API 키 저장 완료",
+        description: "Google Gemini API 키가 성공적으로 저장되었습니다.",
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "API 키 저장 실패",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
 
   const splitScriptMutation = useMutation({
     mutationFn: async ({ script, characterNames, characterData }: { script: string; characterNames: string[]; characterData: Character[] }) => {
@@ -1646,6 +1685,45 @@ export default function Home() {
                 </Badge>
               </div>
               <ThemeToggle />
+              
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="ghost" size="icon" className="relative" data-testid="button-user-menu">
+                    <Avatar className="h-8 w-8">
+                      {user?.profileImageUrl && (
+                        <AvatarImage src={user.profileImageUrl} alt={user.username || "사용자"} />
+                      )}
+                      <AvatarFallback>
+                        <User className="h-4 w-4" />
+                      </AvatarFallback>
+                    </Avatar>
+                    {!hasApiKey && (
+                      <span className="absolute -right-1 -top-1 flex h-3 w-3">
+                        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-orange-400 opacity-75"></span>
+                        <span className="relative inline-flex h-3 w-3 rounded-full bg-orange-500"></span>
+                      </span>
+                    )}
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-56">
+                  <div className="px-2 py-1.5">
+                    <p className="text-sm font-medium">{user?.username || "사용자"}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {hasApiKey ? "API 키 설정됨" : "API 키 필요"}
+                    </p>
+                  </div>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onClick={() => setIsApiKeyDialogOpen(true)} data-testid="menu-api-key">
+                    <Key className="mr-2 h-4 w-4" />
+                    API 키 설정
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onClick={logout} data-testid="menu-logout">
+                    <LogOut className="mr-2 h-4 w-4" />
+                    로그아웃
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
             </div>
           </div>
         </div>
@@ -1949,6 +2027,86 @@ export default function Home() {
           </TabsContent>
         </Tabs>
       </main>
+
+      <Dialog open={isApiKeyDialogOpen} onOpenChange={(open) => {
+        if (!open && !hasApiKey) {
+          toast({
+            title: "API 키 필요",
+            description: "이미지 생성을 위해 Google Gemini API 키가 필요합니다.",
+            variant: "destructive",
+          });
+          return;
+        }
+        setIsApiKeyDialogOpen(open);
+      }}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Key className="h-5 w-5" />
+              Google Gemini API 키 설정
+            </DialogTitle>
+            <DialogDescription>
+              이미지 생성을 위해 Google Gemini API 키가 필요합니다. 
+              키는 서버에 안전하게 저장되며 외부에 노출되지 않습니다.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Input
+                type="password"
+                placeholder="AIza..."
+                value={apiKeyInput}
+                onChange={(e) => setApiKeyInput(e.target.value)}
+                data-testid="input-api-key"
+              />
+              <p className="text-xs text-muted-foreground">
+                <a 
+                  href="https://aistudio.google.com/app/apikey" 
+                  target="_blank" 
+                  rel="noopener noreferrer"
+                  className="text-primary hover:underline"
+                >
+                  Google AI Studio
+                </a>
+                에서 API 키를 발급받을 수 있습니다.
+              </p>
+            </div>
+            {!hasApiKey && (
+              <Alert>
+                <AlertTriangle className="h-4 w-4" />
+                <AlertDescription>
+                  API 키가 설정되지 않으면 이미지 생성 기능을 사용할 수 없습니다.
+                </AlertDescription>
+              </Alert>
+            )}
+          </div>
+          <DialogFooter>
+            {hasApiKey && (
+              <Button
+                variant="outline"
+                onClick={() => setIsApiKeyDialogOpen(false)}
+                data-testid="button-cancel-api-key"
+              >
+                취소
+              </Button>
+            )}
+            <Button
+              onClick={() => saveApiKeyMutation.mutate(apiKeyInput)}
+              disabled={!apiKeyInput.trim() || saveApiKeyMutation.isPending}
+              data-testid="button-save-api-key"
+            >
+              {saveApiKeyMutation.isPending ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  저장 중...
+                </>
+              ) : (
+                "저장"
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
