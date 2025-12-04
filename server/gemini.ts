@@ -191,7 +191,7 @@ export async function splitScriptIntoScenes(
 ): Promise<SceneSegment[]> {
   const systemPrompt = `You are an expert script analyzer specializing in dividing scripts into distinct scenes.
 
-Your task is to divide the given script into exactly 20 scenes. Each scene should:
+Your task is to divide the given script into natural scenes based on the content structure. Each scene should:
 1. Capture a distinct moment, action, or beat in the story
 2. Be self-contained enough to generate a meaningful image
 3. Include relevant character names from the provided list
@@ -200,13 +200,15 @@ Your task is to divide the given script into exactly 20 scenes. Each scene shoul
 Available characters: ${characterNames.join(", ")}
 
 IMPORTANT GUIDELINES:
-- Divide the script into EXACTLY 20 scenes, no more, no less
+- Divide the script based on NATURAL paragraph breaks, scene changes, or narrative beats
+- Do NOT force a specific number of scenes - let the content determine the scene count
+- Typically scripts may have anywhere from 3 to 30+ scenes depending on length and complexity
 - Each scene should be a meaningful segment that can be visualized
 - Include character names that appear or are referenced in each scene
 - Preserve the original Korean text, do not translate
 - Each scene script should be concise but include key details for visualization
 
-Respond with a JSON array of 20 scenes:
+Respond with a JSON array of scenes:
 [
   {
     "sceneNumber": 1,
@@ -238,23 +240,13 @@ Respond with a JSON array of 20 scenes:
           },
         },
       },
-      contents: `다음 스크립트를 정확히 20개의 장면으로 나누어주세요:\n\n${script}`,
+      contents: `다음 스크립트를 자연스러운 장면 단위로 나누어주세요 (문단, 장면 전환, 서사적 흐름에 따라):\n\n${script}`,
     });
 
     const rawJson = response.text;
     if (rawJson) {
       const scenes = JSON.parse(rawJson);
-      if (scenes.length === 20) {
-        return scenes;
-      }
-      while (scenes.length < 20) {
-        scenes.push({
-          sceneNumber: scenes.length + 1,
-          script: "",
-          characterNames: [],
-        });
-      }
-      return scenes.slice(0, 20);
+      return scenes.filter((scene: SceneSegment) => scene.script && scene.script.trim().length > 0);
     }
     throw new Error("Empty response from model");
   } catch (error) {

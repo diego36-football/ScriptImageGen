@@ -146,10 +146,12 @@ function CharacterCard({
   character, 
   onGenerateImage, 
   onUpdatePrompt,
+  onDelete,
 }: {
   character: Character;
   onGenerateImage: () => void;
   onUpdatePrompt: (prompt: string) => void;
+  onDelete: () => void;
 }) {
   const isCurrentlyGenerating = character.status === "generating";
   const [editPrompt, setEditPrompt] = useState(character.imagePrompt);
@@ -223,7 +225,18 @@ function CharacterCard({
               {character.name}
             </CardTitle>
           </div>
-          {getStatusBadge()}
+          <div className="flex items-center gap-2">
+            {getStatusBadge()}
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-8 w-8 text-muted-foreground hover:text-destructive"
+              onClick={onDelete}
+              data-testid={`button-delete-character-${character.id}`}
+            >
+              <X className="h-4 w-4" />
+            </Button>
+          </div>
         </div>
       </CardHeader>
       
@@ -297,7 +310,11 @@ function CharacterCard({
                 </DialogContent>
               </Dialog>
             </div>
-            <p className="text-sm line-clamp-3 text-muted-foreground">{character.imagePrompt}</p>
+            <div className="h-[60px] overflow-hidden rounded border bg-muted/20">
+              <ScrollArea className="h-full">
+                <p className="text-sm text-muted-foreground p-2">{character.imagePrompt}</p>
+              </ScrollArea>
+            </div>
           </div>
         </div>
 
@@ -359,6 +376,7 @@ function ScenePanel({
   onGeneratePrompt,
   onGenerateImage,
   onCharacterChange,
+  onDelete,
 }: {
   scene: Scene;
   characters: Character[];
@@ -367,6 +385,7 @@ function ScenePanel({
   onGeneratePrompt: () => void;
   onGenerateImage: () => void;
   onCharacterChange: (characterIds: string[]) => void;
+  onDelete: () => void;
 }) {
   const isCurrentlyGenerating = scene.status === "generating";
   const sceneCharacters = characters.filter((c) => scene.characterIds.includes(c.id));
@@ -446,6 +465,15 @@ function ScenePanel({
               {scene.index + 1}
             </div>
             <CardTitle className="text-base">장면 {scene.index + 1}</CardTitle>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-7 w-7 text-muted-foreground hover:text-destructive"
+              onClick={onDelete}
+              data-testid={`button-delete-scene-${scene.id}`}
+            >
+              <Minus className="h-4 w-4" />
+            </Button>
             <div className="flex items-center gap-1 ml-2">
               <div className="flex -space-x-1">
                 {sceneCharacters.map((char) => (
@@ -614,10 +642,14 @@ function ScenePanel({
                     </div>
                   </div>
                 ) : (
-                  <div className="rounded-lg border bg-muted/30 p-3">
-                    <p className="text-sm leading-relaxed" data-testid={`text-scene-prompt-${scene.id}`}>
-                      {scene.imagePrompt}
-                    </p>
+                  <div className="h-[120px] rounded-lg border bg-muted/30 overflow-hidden">
+                    <ScrollArea className="h-full">
+                      <div className="p-3">
+                        <p className="text-sm leading-relaxed" data-testid={`text-scene-prompt-${scene.id}`}>
+                          {scene.imagePrompt}
+                        </p>
+                      </div>
+                    </ScrollArea>
                   </div>
                 )}
                 {!isEditingPrompt && sceneCharacters.length > 0 && (
@@ -800,17 +832,12 @@ export default function Home() {
   const [characters, setCharacters] = useState<Character[]>([]);
   const [globalCharacterAspectRatio, setGlobalCharacterAspectRatio] = useState<AspectRatio>("1:1");
   const [globalSceneAspectRatio, setGlobalSceneAspectRatio] = useState<AspectRatio>("16:9");
-  const [scenes, setScenes] = useState<Scene[]>(
-    Array.from({ length: 20 }, (_, i) => ({
-      id: `scene-${i + 1}`,
-      index: i,
-      script: "",
-      imagePrompt: undefined,
-      characterIds: [],
-      generatedImageUrl: undefined,
-      status: "empty" as const,
-    }))
-  );
+  const [scenes, setScenes] = useState<Scene[]>([]);
+  const [isAddCharacterDialogOpen, setIsAddCharacterDialogOpen] = useState(false);
+  const [newCharacterName, setNewCharacterName] = useState("");
+  const [newCharacterDescription, setNewCharacterDescription] = useState("");
+  const [newCharacterAppearance, setNewCharacterAppearance] = useState("");
+  const [newCharacterPrompt, setNewCharacterPrompt] = useState("");
 
   const splitScriptMutation = useMutation({
     mutationFn: async ({ script, characterNames, characterData }: { script: string; characterNames: string[]; characterData: Character[] }) => {
@@ -819,26 +846,22 @@ export default function Home() {
       return { sceneSegments, characterData };
     },
     onSuccess: ({ sceneSegments, characterData }: { sceneSegments: { sceneNumber: number; script: string; characterNames: string[] }[]; characterData: Character[] }) => {
-      setScenes((prev) =>
-        prev.map((scene, index) => {
-          const sceneData = sceneSegments[index];
-          if (sceneData) {
-            const matchingCharacterIds = characterData
-              .filter((c) => sceneData.characterNames.includes(c.name))
-              .map((c) => c.id);
-            return {
-              ...scene,
-              script: sceneData.script,
-              characterIds: matchingCharacterIds,
-              status: sceneData.script ? ("pending" as const) : ("empty" as const),
-            };
-          }
-          return scene;
-        })
-      );
+      const newScenes: Scene[] = sceneSegments.map((sceneData, index) => {
+        const matchingCharacterIds = characterData
+          .filter((c) => sceneData.characterNames.includes(c.name))
+          .map((c) => c.id);
+        return {
+          id: `scene_${Date.now()}_${index}_${Math.random().toString(36).substr(2, 9)}`,
+          index,
+          script: sceneData.script,
+          characterIds: matchingCharacterIds,
+          status: sceneData.script ? ("pending" as const) : ("empty" as const),
+        };
+      });
+      setScenes(newScenes);
       toast({
         title: "장면 분할 완료",
-        description: "스크립트가 20개의 장면으로 분할되었습니다.",
+        description: `스크립트가 ${newScenes.length}개의 장면으로 분할되었습니다.`,
       });
     },
     onError: (error: Error) => {
@@ -1058,6 +1081,78 @@ export default function Home() {
     );
   };
 
+  const handleDeleteCharacter = (characterId: string) => {
+    const characterToDelete = characters.find((c) => c.id === characterId);
+    if (!characterToDelete) return;
+    
+    const characterName = characterToDelete.name;
+    const nameRegex = new RegExp(characterName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
+    
+    setCharacters((prev) => prev.filter((c) => c.id !== characterId));
+    setScenes((prev) =>
+      prev.map((s) => {
+        const newCharacterIds = s.characterIds.filter((id) => id !== characterId);
+        const newImagePrompt = s.imagePrompt 
+          ? s.imagePrompt.replace(nameRegex, '[삭제된 인물]')
+          : s.imagePrompt;
+        return {
+          ...s,
+          characterIds: newCharacterIds,
+          imagePrompt: newImagePrompt,
+        };
+      })
+    );
+    toast({
+      title: "등장인물 삭제됨",
+      description: `${characterName}이(가) 삭제되고 관련 참조가 업데이트되었습니다.`,
+    });
+  };
+
+  const handleAddCharacter = (name: string, description: string, appearance: string, imagePrompt: string) => {
+    const newCharacter: Character = {
+      id: `char_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+      name,
+      description,
+      appearance,
+      imagePrompt,
+      status: "pending",
+    };
+    setCharacters((prev) => [...prev, newCharacter]);
+    toast({
+      title: "등장인물 추가됨",
+      description: `${name}이(가) 추가되었습니다.`,
+    });
+  };
+
+  const handleAddScene = () => {
+    const newScene: Scene = {
+      id: `scene_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+      index: scenes.length,
+      script: "",
+      characterIds: [],
+      status: "empty",
+    };
+    setScenes((prev) => [...prev, newScene]);
+    toast({
+      title: "장면 추가됨",
+      description: `장면 ${scenes.length + 1}이(가) 추가되었습니다.`,
+    });
+  };
+
+  const handleDeleteScene = (sceneId: string) => {
+    setScenes((prev) => {
+      const filtered = prev.filter((s) => s.id !== sceneId);
+      return filtered.map((s, idx) => ({
+        ...s,
+        index: idx,
+      }));
+    });
+    toast({
+      title: "장면 삭제됨",
+      description: "장면이 삭제되었습니다.",
+    });
+  };
+
   const handleGenerateScenePrompt = (scene: Scene) => {
     if (!scene.script.trim()) {
       toast({
@@ -1219,9 +1314,92 @@ export default function Home() {
             {characters.length > 0 && (
               <div className="space-y-4">
                 <div className="flex items-center justify-between gap-2 flex-wrap">
-                  <h2 className="text-xl font-semibold" data-testid="text-character-count">
-                    추출된 등장인물 ({characters.length}명)
-                  </h2>
+                  <div className="flex items-center gap-4">
+                    <h2 className="text-xl font-semibold" data-testid="text-character-count">
+                      추출된 등장인물 ({characters.length}명)
+                    </h2>
+                    <Dialog open={isAddCharacterDialogOpen} onOpenChange={setIsAddCharacterDialogOpen}>
+                      <DialogTrigger asChild>
+                        <Button variant="outline" size="sm" data-testid="button-add-character">
+                          <Plus className="mr-2 h-4 w-4" />
+                          인물 추가
+                        </Button>
+                      </DialogTrigger>
+                      <DialogContent className="max-w-2xl">
+                        <DialogHeader>
+                          <DialogTitle>등장인물 추가</DialogTitle>
+                        </DialogHeader>
+                        <div className="space-y-4">
+                          <div>
+                            <label className="text-sm font-medium">이름</label>
+                            <Textarea
+                              value={newCharacterName}
+                              onChange={(e) => setNewCharacterName(e.target.value)}
+                              placeholder="등장인물 이름"
+                              className="mt-1 min-h-[40px] resize-none"
+                              data-testid="input-new-character-name"
+                            />
+                          </div>
+                          <div>
+                            <label className="text-sm font-medium">설명</label>
+                            <Textarea
+                              value={newCharacterDescription}
+                              onChange={(e) => setNewCharacterDescription(e.target.value)}
+                              placeholder="인물의 역할과 성격 설명"
+                              className="mt-1 min-h-[60px]"
+                              data-testid="input-new-character-description"
+                            />
+                          </div>
+                          <div>
+                            <label className="text-sm font-medium">외모 설명</label>
+                            <Textarea
+                              value={newCharacterAppearance}
+                              onChange={(e) => setNewCharacterAppearance(e.target.value)}
+                              placeholder="상세한 외모 특징 (나이, 체형, 옷차림 등)"
+                              className="mt-1 min-h-[80px]"
+                              data-testid="input-new-character-appearance"
+                            />
+                          </div>
+                          <div>
+                            <label className="text-sm font-medium">이미지 프롬프트</label>
+                            <Textarea
+                              value={newCharacterPrompt}
+                              onChange={(e) => setNewCharacterPrompt(e.target.value)}
+                              placeholder="이미지 생성에 사용할 영문 프롬프트"
+                              className="mt-1 min-h-[100px]"
+                              data-testid="input-new-character-prompt"
+                            />
+                          </div>
+                        </div>
+                        <DialogFooter>
+                          <Button variant="outline" onClick={() => setIsAddCharacterDialogOpen(false)}>
+                            취소
+                          </Button>
+                          <Button
+                            onClick={() => {
+                              if (newCharacterName.trim()) {
+                                handleAddCharacter(
+                                  newCharacterName,
+                                  newCharacterDescription,
+                                  newCharacterAppearance,
+                                  newCharacterPrompt
+                                );
+                                setNewCharacterName("");
+                                setNewCharacterDescription("");
+                                setNewCharacterAppearance("");
+                                setNewCharacterPrompt("");
+                                setIsAddCharacterDialogOpen(false);
+                              }
+                            }}
+                            disabled={!newCharacterName.trim()}
+                            data-testid="button-confirm-add-character"
+                          >
+                            추가
+                          </Button>
+                        </DialogFooter>
+                      </DialogContent>
+                    </Dialog>
+                  </div>
                   <div className="flex items-center gap-4">
                     <div className="flex items-center gap-2">
                       <RatioIcon className="h-4 w-4 text-muted-foreground" />
@@ -1271,6 +1449,7 @@ export default function Home() {
                       character={character}
                       onGenerateImage={() => handleGenerateCharacterImage(character, globalCharacterAspectRatio)}
                       onUpdatePrompt={(prompt) => handleUpdateCharacterPrompt(character.id, prompt)}
+                      onDelete={() => handleDeleteCharacter(character.id)}
                     />
                   ))}
                 </div>
@@ -1296,7 +1475,18 @@ export default function Home() {
             <div className="flex gap-6">
               <div className="flex-1 space-y-6">
                 <div className="flex items-center justify-between gap-4 flex-wrap">
-                  <h2 className="text-xl font-semibold">장면별 스크립트 (20개)</h2>
+                  <div className="flex items-center gap-4">
+                    <h2 className="text-xl font-semibold">장면별 스크립트 ({scenes.length}개)</h2>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={handleAddScene}
+                      data-testid="button-add-scene"
+                    >
+                      <Plus className="mr-2 h-4 w-4" />
+                      장면 추가
+                    </Button>
+                  </div>
                   <div className="flex items-center gap-4">
                     <div className="flex items-center gap-2">
                       <RatioIcon className="h-4 w-4 text-muted-foreground" />
@@ -1319,12 +1509,12 @@ export default function Home() {
                     </div>
                     <div className="flex items-center gap-2 text-sm text-muted-foreground">
                       <CheckCircle2 className="h-4 w-4 text-green-500" />
-                      <span data-testid="text-scene-progress">{completedScenes}/20 완료</span>
+                      <span data-testid="text-scene-progress">{completedScenes}/{scenes.length} 완료</span>
                     </div>
                   </div>
                 </div>
                 
-                <Progress value={(completedScenes / 20) * 100} className="h-2" data-testid="progress-scenes" />
+                <Progress value={scenes.length > 0 ? (completedScenes / scenes.length) * 100 : 0} className="h-2" data-testid="progress-scenes" />
 
                 <ScrollArea className="h-[calc(100vh-280px)]">
                   <div className="space-y-4 pr-4">
@@ -1338,6 +1528,7 @@ export default function Home() {
                         onGeneratePrompt={() => handleGenerateScenePrompt(scene)}
                         onGenerateImage={() => handleGenerateSceneImage(scene)}
                         onCharacterChange={(characterIds) => handleSceneCharacterChange(scene.id, characterIds)}
+                        onDelete={() => handleDeleteScene(scene.id)}
                       />
                     ))}
                   </div>
