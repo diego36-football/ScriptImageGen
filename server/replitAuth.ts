@@ -10,8 +10,15 @@ import { storage } from "./storage";
 
 const getOidcConfig = memoize(
   async () => {
+    // In production deployment, always use official Replit OIDC URL
+    // Development environment may use internal ISSUER_URL
+    const isDeployment = process.env.REPLIT_DEPLOYMENT === "1";
+    const issuerUrl = isDeployment 
+      ? "https://replit.com/oidc" 
+      : (process.env.ISSUER_URL ?? "https://replit.com/oidc");
+    
     return await client.discovery(
-      new URL(process.env.ISSUER_URL ?? "https://replit.com/oidc"),
+      new URL(issuerUrl),
       process.env.REPL_ID!
     );
   },
