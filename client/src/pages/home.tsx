@@ -31,11 +31,110 @@ import {
   X,
   ZoomIn,
   Plus,
-  Minus
+  Minus,
+  DollarSign,
+  TrendingUp
 } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import type { Character, Scene, AspectRatio, CharacterReference } from "@shared/schema";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+
+const COST_PER_IMAGE = 0.03;
+
+function CostTracker({
+  characters,
+  scenes,
+}: {
+  characters: Character[];
+  scenes: Scene[];
+}) {
+  const pendingCharacters = characters.filter((c) => c.status === "pending" || c.status === "generating").length;
+  const completedCharacters = characters.filter((c) => c.status === "completed").length;
+  const pendingScenes = scenes.filter((s) => s.status === "pending" || s.status === "generating").length;
+  const completedScenes = scenes.filter((s) => s.status === "completed").length;
+  
+  const totalPending = pendingCharacters + pendingScenes;
+  const totalCompleted = completedCharacters + completedScenes;
+  const totalImages = characters.length + scenes.length;
+  
+  const estimatedCost = totalImages * COST_PER_IMAGE;
+  const spentCost = totalCompleted * COST_PER_IMAGE;
+  const remainingCost = totalPending * COST_PER_IMAGE;
+  
+  if (characters.length === 0 && scenes.length === 0) {
+    return null;
+  }
+  
+  return (
+    <div className="sticky top-16 z-40 border-b bg-muted/50 backdrop-blur supports-[backdrop-filter]:bg-muted/30">
+      <div className="mx-auto max-w-7xl px-6">
+        <div className="flex h-12 items-center justify-between gap-4 flex-wrap">
+          <div className="flex items-center gap-6 text-sm">
+            <div className="flex items-center gap-2" data-testid="cost-characters">
+              <Users className="h-4 w-4 text-muted-foreground" />
+              <span className="text-muted-foreground">인물:</span>
+              <Badge variant="secondary" className="gap-1 text-xs">
+                <CheckCircle2 className="h-3 w-3 text-green-500" />
+                {completedCharacters}
+              </Badge>
+              {pendingCharacters > 0 && (
+                <Badge variant="outline" className="gap-1 text-xs">
+                  <Clock className="h-3 w-3" />
+                  {pendingCharacters}
+                </Badge>
+              )}
+            </div>
+            
+            <div className="flex items-center gap-2" data-testid="cost-scenes">
+              <Film className="h-4 w-4 text-muted-foreground" />
+              <span className="text-muted-foreground">장면:</span>
+              <Badge variant="secondary" className="gap-1 text-xs">
+                <CheckCircle2 className="h-3 w-3 text-green-500" />
+                {completedScenes}
+              </Badge>
+              {pendingScenes > 0 && (
+                <Badge variant="outline" className="gap-1 text-xs">
+                  <Clock className="h-3 w-3" />
+                  {pendingScenes}
+                </Badge>
+              )}
+            </div>
+          </div>
+          
+          <div className="flex items-center gap-4 text-sm">
+            <div className="flex items-center gap-2" data-testid="cost-spent">
+              <DollarSign className="h-4 w-4 text-green-500" />
+              <span className="text-muted-foreground">사용:</span>
+              <span className="font-medium text-green-600 dark:text-green-400">
+                ${spentCost.toFixed(2)}
+              </span>
+            </div>
+            
+            {remainingCost > 0 && (
+              <div className="flex items-center gap-2" data-testid="cost-remaining">
+                <TrendingUp className="h-4 w-4 text-orange-500" />
+                <span className="text-muted-foreground">예정:</span>
+                <span className="font-medium text-orange-600 dark:text-orange-400">
+                  ${remainingCost.toFixed(2)}
+                </span>
+              </div>
+            )}
+            
+            <div className="flex items-center gap-2 border-l pl-4" data-testid="cost-total">
+              <span className="text-muted-foreground">총 예상:</span>
+              <span className="font-semibold">
+                ${estimatedCost.toFixed(2)}
+              </span>
+              <span className="text-xs text-muted-foreground">
+                ({totalImages}장)
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 function ImagePreviewDialog({
   imageUrl,
@@ -1247,6 +1346,8 @@ export default function Home() {
           </div>
         </div>
       </header>
+
+      <CostTracker characters={characters} scenes={scenes} />
 
       <main className="mx-auto max-w-7xl px-6 py-8">
         <Tabs value={stage} onValueChange={(v) => setStage(v as typeof stage)}>
