@@ -1264,6 +1264,8 @@ export default function Home() {
   const [newCharacterDescription, setNewCharacterDescription] = useState("");
   const [newCharacterAppearance, setNewCharacterAppearance] = useState("");
   const [newCharacterPrompt, setNewCharacterPrompt] = useState("");
+  const [isBatchGenerating, setIsBatchGenerating] = useState(false);
+  const [batchProgress, setBatchProgress] = useState({ current: 0, total: 0, phase: "" as "prompt" | "image" | "" });
 
   const handleSettingsChange = (newSettings: Partial<ProjectSettings>) => {
     setProjectSettings((prev) => ({ ...prev, ...newSettings }));
@@ -1806,6 +1808,116 @@ export default function Home() {
     });
   };
 
+  const handleBatchGenerateAllScenes = async () => {
+    const scenesToProcess = scenes.filter((s) => s.status !== "completed");
+    if (scenesToProcess.length === 0) {
+      toast({
+        title: "처리할 장면 없음",
+        description: "모든 장면이 이미 완료되었습니다.",
+      });
+      return;
+    }
+
+    const scenesWithScript = scenesToProcess.filter((s) => s.script.trim());
+    if (scenesWithScript.length === 0) {
+      toast({
+        title: "스크립트 필요",
+        description: "장면에 스크립트를 입력해주세요.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setIsBatchGenerating(true);
+    setBatchProgress({ current: 0, total: scenesWithScript.length, phase: "prompt" });
+
+    let successCount = 0;
+    let failCount = 0;
+
+    for (let i = 0; i < scenesWithScript.length; i++) {
+      const scene = scenesWithScript[i];
+      setBatchProgress({ current: i + 1, total: scenesWithScript.length, phase: "prompt" });
+
+      try {
+        const promptResponse = await apiRequest("POST", "/api/generate-scene-prompt", {
+          script: scene.script,
+          characters,
+          imageStyle: projectSettings.imageStyle,
+          characterNationality: projectSettings.characterNationality,
+        });
+        const promptData = await promptResponse.json();
+
+        setScenes((prev) =>
+          prev.map((s) =>
+            s.id === scene.id
+              ? { ...s, imagePrompt: promptData.prompt, characterIds: promptData.characterIds || [], status: "pending" as const }
+              : s
+          )
+        );
+
+        setBatchProgress({ current: i + 1, total: scenesWithScript.length, phase: "image" });
+
+        const sceneCharacters = characters.filter((c) => 
+          (promptData.characterIds || []).includes(c.id)
+        );
+        const characterReferences: CharacterReference[] = sceneCharacters
+          .filter((c) => c.generatedImageUrl)
+          .map((c) => ({
+            name: c.name,
+            appearance: c.appearance,
+            imageUrl: c.generatedImageUrl!,
+          }));
+
+        setScenes((prev) =>
+          prev.map((s) =>
+            s.id === scene.id ? { ...s, status: "generating" as const } : s
+          )
+        );
+
+        const imageResponse = await apiRequest("POST", "/api/generate-image", {
+          prompt: promptData.prompt,
+          aspectRatio: globalSceneAspectRatio,
+          characterReferences,
+        });
+        const imageData = await imageResponse.json();
+
+        setScenes((prev) =>
+          prev.map((s) =>
+            s.id === scene.id
+              ? { ...s, generatedImageUrl: imageData.imageUrl, status: "completed" as const }
+              : s
+          )
+        );
+
+        successCount++;
+      } catch (error) {
+        console.error(`Scene ${scene.id} generation failed:`, error);
+        setScenes((prev) =>
+          prev.map((s) =>
+            s.id === scene.id ? { ...s, status: "pending" as const } : s
+          )
+        );
+        failCount++;
+      }
+    }
+
+    setIsBatchGenerating(false);
+    setBatchProgress({ current: 0, total: 0, phase: "" });
+
+    if (failCount === 0) {
+      toast({
+        title: "전체 장면 생성 완료",
+        description: `${successCount}개 장면이 성공적으로 생성되었습니다.`,
+      });
+    } else {
+      toast({
+        title: "일부 장면 생성 실패",
+        description: `${successCount}개 성공, ${failCount}개 실패`,
+        variant: "destructive",
+      });
+    }
+  };
+
   const canProceedToStage2 = characters.some((c) => c.status === "completed");
   const completedCharacters = characters.filter((c) => c.status === "completed").length;
   const completedScenes = scenes.filter((s) => s.status === "completed").length;
@@ -2121,6 +2233,23 @@ export default function Home() {
                         </SelectContent>
                       </Select>
                     </div>
+                    <Button
+                      onClick={handleBatchGenerateAllScenes}
+                      disabled={isBatchGenerating || scenes.length === 0 || scenes.every((s) => s.status === "completed")}
+                      data-testid="button-batch-generate-scenes"
+                    >
+                      {isBatchGenerating ? (
+                        <>
+                          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                          {batchProgress.phase === "prompt" ? "프롬프트" : "이미지"} 생성 중 ({batchProgress.current}/{batchProgress.total})
+                        </>
+                      ) : (
+                        <>
+                          <Wand2 className="mr-2 h-4 w-4" />
+                          전체 장면 생성
+                        </>
+                      )}
+                    </Button>
                     <div className="flex items-center gap-2 text-sm text-muted-foreground">
                       <CheckCircle2 className="h-4 w-4 text-green-500" />
                       <span data-testid="text-scene-progress">{completedScenes}/{scenes.length} 완료</span>
