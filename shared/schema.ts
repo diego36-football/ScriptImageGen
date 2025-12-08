@@ -3,6 +3,55 @@ import { z } from "zod";
 export const aspectRatioSchema = z.enum(["1:1", "16:9", "9:16", "4:3", "3:4"]);
 export type AspectRatio = z.infer<typeof aspectRatioSchema>;
 
+// Project settings schemas
+export const videoThemeSchema = z.enum([
+  "storytelling",
+  "informational", 
+  "educational",
+  "promotional",
+  "entertainment"
+]);
+export type VideoTheme = z.infer<typeof videoThemeSchema>;
+
+export const videoDurationSchema = z.enum([
+  "15sec",
+  "1min",
+  "2min40sec",
+  "5min",
+  "10min"
+]);
+export type VideoDuration = z.infer<typeof videoDurationSchema>;
+
+export const imageStyleSchema = z.enum([
+  "photorealistic",
+  "watercolor",
+  "cinematic",
+  "pixar",
+  "ghibli",
+  "anime",
+  "illustration",
+  "oil-painting"
+]);
+export type ImageStyle = z.infer<typeof imageStyleSchema>;
+
+export const characterNationalitySchema = z.enum([
+  "korean",
+  "western",
+  "asian",
+  "black",
+  "mixed"
+]);
+export type CharacterNationality = z.infer<typeof characterNationalitySchema>;
+
+export const projectSettingsSchema = z.object({
+  aspectRatio: aspectRatioSchema.default("16:9"),
+  videoTheme: videoThemeSchema.default("storytelling"),
+  videoDuration: videoDurationSchema.default("1min"),
+  imageStyle: imageStyleSchema.default("photorealistic"),
+  characterNationality: characterNationalitySchema.default("korean"),
+});
+export type ProjectSettings = z.infer<typeof projectSettingsSchema>;
+
 export const characterSchema = z.object({
   id: z.string(),
   name: z.string(),
