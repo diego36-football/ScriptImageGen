@@ -80,7 +80,11 @@ export async function registerRoutes(
         return res.status(400).json({ error: parsed.error.message });
       }
 
-      const extractedCharacters = await analyzeScriptAndExtractCharacters(parsed.data.script);
+      const extractedCharacters = await analyzeScriptAndExtractCharacters(
+        parsed.data.script,
+        parsed.data.imageStyle,
+        parsed.data.characterNationality
+      );
       
       const characters: Character[] = extractedCharacters.map((char) => ({
         id: randomUUID(),
@@ -129,7 +133,12 @@ export async function registerRoutes(
         return res.status(400).json({ error: parsed.error.message });
       }
 
-      const result = await generateSceneImagePrompt(parsed.data.script, parsed.data.characters);
+      const result = await generateSceneImagePrompt(
+        parsed.data.script, 
+        parsed.data.characters,
+        parsed.data.imageStyle,
+        parsed.data.characterNationality
+      );
 
       res.json(result);
     } catch (error) {

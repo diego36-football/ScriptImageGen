@@ -37,8 +37,26 @@ import {
   Wand2
 } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import type { Character, Scene, AspectRatio, CharacterReference } from "@shared/schema";
+import type { 
+  Character, 
+  Scene, 
+  AspectRatio, 
+  CharacterReference,
+  ProjectSettings,
+  VideoTheme,
+  VideoDuration,
+  ImageStyle,
+  CharacterNationality
+} from "@shared/schema";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Label } from "@/components/ui/label";
+import { 
+  Ratio, 
+  BookOpen, 
+  Clock as ClockIcon, 
+  Palette, 
+  Globe 
+} from "lucide-react";
 
 const COST_PER_IMAGE = 0.03;
 
@@ -1076,12 +1094,168 @@ function CharacterSidebar({ characters }: { characters: Character[] }) {
   );
 }
 
+const VIDEO_THEMES: { value: VideoTheme; label: string }[] = [
+  { value: "storytelling", label: "스토리텔링" },
+  { value: "informational", label: "정보전달" },
+  { value: "educational", label: "교육" },
+  { value: "promotional", label: "홍보/광고" },
+  { value: "entertainment", label: "엔터테인먼트" },
+];
+
+const VIDEO_DURATIONS: { value: VideoDuration; label: string }[] = [
+  { value: "15sec", label: "15초" },
+  { value: "1min", label: "1분" },
+  { value: "2min40sec", label: "2분 40초" },
+  { value: "5min", label: "5분" },
+  { value: "10min", label: "10분" },
+];
+
+const IMAGE_STYLES: { value: ImageStyle; label: string }[] = [
+  { value: "photorealistic", label: "실사" },
+  { value: "watercolor", label: "수채화" },
+  { value: "cinematic", label: "시네마틱" },
+  { value: "pixar", label: "픽사" },
+  { value: "ghibli", label: "지브리" },
+  { value: "anime", label: "애니메이션" },
+  { value: "illustration", label: "일러스트" },
+  { value: "oil-painting", label: "유화" },
+];
+
+const CHARACTER_NATIONALITIES: { value: CharacterNationality; label: string }[] = [
+  { value: "korean", label: "한국인" },
+  { value: "western", label: "서양인" },
+  { value: "asian", label: "동양인" },
+  { value: "black", label: "흑인" },
+  { value: "mixed", label: "혼혈/다양" },
+];
+
+const VIDEO_ASPECT_RATIOS: { value: AspectRatio; label: string }[] = [
+  { value: "16:9", label: "16:9 (가로)" },
+  { value: "9:16", label: "9:16 (세로)" },
+  { value: "1:1", label: "1:1 (정사각형)" },
+];
+
+interface SettingButtonGroupProps<T extends string> {
+  label: string;
+  icon: React.ReactNode;
+  options: { value: T; label: string }[];
+  value: T;
+  onChange: (value: T) => void;
+  testIdPrefix: string;
+}
+
+function SettingButtonGroup<T extends string>({ 
+  label, 
+  icon, 
+  options, 
+  value, 
+  onChange, 
+  testIdPrefix 
+}: SettingButtonGroupProps<T>) {
+  return (
+    <div className="space-y-2">
+      <Label className="flex items-center gap-2 text-sm font-medium">
+        {icon}
+        {label}
+      </Label>
+      <div className="flex flex-wrap gap-2">
+        {options.map((option) => (
+          <Button
+            key={option.value}
+            variant={value === option.value ? "default" : "outline"}
+            size="sm"
+            onClick={() => onChange(option.value)}
+            data-testid={`${testIdPrefix}-${option.value}`}
+          >
+            {option.label}
+          </Button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function ProjectSettingsPanel({
+  settings,
+  onSettingsChange,
+}: {
+  settings: ProjectSettings;
+  onSettingsChange: (settings: Partial<ProjectSettings>) => void;
+}) {
+  return (
+    <Card className="mb-6" data-testid="card-project-settings">
+      <CardHeader className="pb-3">
+        <CardTitle className="flex items-center gap-2 text-base">
+          <Palette className="h-4 w-4" />
+          프로젝트 설정
+        </CardTitle>
+        <p className="text-sm text-muted-foreground">
+          영상 스타일과 이미지 생성 옵션을 설정하세요
+        </p>
+      </CardHeader>
+      <CardContent className="space-y-6">
+        <SettingButtonGroup
+          label="영상 비율"
+          icon={<Ratio className="h-4 w-4" />}
+          options={VIDEO_ASPECT_RATIOS}
+          value={settings.aspectRatio}
+          onChange={(value) => onSettingsChange({ aspectRatio: value })}
+          testIdPrefix="btn-ratio"
+        />
+        
+        <SettingButtonGroup
+          label="영상 주제"
+          icon={<BookOpen className="h-4 w-4" />}
+          options={VIDEO_THEMES}
+          value={settings.videoTheme}
+          onChange={(value) => onSettingsChange({ videoTheme: value })}
+          testIdPrefix="btn-theme"
+        />
+        
+        <SettingButtonGroup
+          label="영상 길이"
+          icon={<ClockIcon className="h-4 w-4" />}
+          options={VIDEO_DURATIONS}
+          value={settings.videoDuration}
+          onChange={(value) => onSettingsChange({ videoDuration: value })}
+          testIdPrefix="btn-duration"
+        />
+        
+        <SettingButtonGroup
+          label="이미지 스타일"
+          icon={<Palette className="h-4 w-4" />}
+          options={IMAGE_STYLES}
+          value={settings.imageStyle}
+          onChange={(value) => onSettingsChange({ imageStyle: value })}
+          testIdPrefix="btn-style"
+        />
+        
+        <SettingButtonGroup
+          label="등장인물 국적"
+          icon={<Globe className="h-4 w-4" />}
+          options={CHARACTER_NATIONALITIES}
+          value={settings.characterNationality}
+          onChange={(value) => onSettingsChange({ characterNationality: value })}
+          testIdPrefix="btn-nationality"
+        />
+      </CardContent>
+    </Card>
+  );
+}
+
 export default function Home() {
   const { toast } = useToast();
   
   const [stage, setStage] = useState<"character-setup" | "scene-generation">("character-setup");
   const [mainScript, setMainScript] = useState("");
   const [characters, setCharacters] = useState<Character[]>([]);
+  const [projectSettings, setProjectSettings] = useState<ProjectSettings>({
+    aspectRatio: "16:9",
+    videoTheme: "storytelling",
+    videoDuration: "1min",
+    imageStyle: "photorealistic",
+    characterNationality: "korean",
+  });
   const [globalCharacterAspectRatio, setGlobalCharacterAspectRatio] = useState<AspectRatio>("1:1");
   const [globalSceneAspectRatio, setGlobalSceneAspectRatio] = useState<AspectRatio>("16:9");
   const [scenes, setScenes] = useState<Scene[]>([]);
@@ -1090,6 +1264,13 @@ export default function Home() {
   const [newCharacterDescription, setNewCharacterDescription] = useState("");
   const [newCharacterAppearance, setNewCharacterAppearance] = useState("");
   const [newCharacterPrompt, setNewCharacterPrompt] = useState("");
+
+  const handleSettingsChange = (newSettings: Partial<ProjectSettings>) => {
+    setProjectSettings((prev) => ({ ...prev, ...newSettings }));
+    if (newSettings.aspectRatio) {
+      setGlobalSceneAspectRatio(newSettings.aspectRatio);
+    }
+  };
 
   const splitScriptMutation = useMutation({
     mutationFn: async ({ script, characterNames, characterData }: { script: string; characterNames: string[]; characterData: Character[] }) => {
@@ -1135,8 +1316,16 @@ export default function Home() {
   });
 
   const analyzeScriptMutation = useMutation({
-    mutationFn: async (script: string) => {
-      const response = await apiRequest("POST", "/api/analyze-script", { script });
+    mutationFn: async ({ script, imageStyle, characterNationality }: { 
+      script: string; 
+      imageStyle: ImageStyle; 
+      characterNationality: CharacterNationality;
+    }) => {
+      const response = await apiRequest("POST", "/api/analyze-script", { 
+        script, 
+        imageStyle, 
+        characterNationality 
+      });
       return response.json();
     },
     onSuccess: (data: Character[]) => {
@@ -1199,10 +1388,17 @@ export default function Home() {
   });
 
   const generateScenePromptMutation = useMutation({
-    mutationFn: async ({ sceneId, script }: { sceneId: string; script: string }) => {
+    mutationFn: async ({ sceneId, script, imageStyle, characterNationality }: { 
+      sceneId: string; 
+      script: string; 
+      imageStyle: ImageStyle;
+      characterNationality: CharacterNationality;
+    }) => {
       const response = await apiRequest("POST", "/api/generate-scene-prompt", {
         script,
         characters,
+        imageStyle,
+        characterNationality,
       });
       return { ...await response.json(), sceneId };
     },
@@ -1384,7 +1580,11 @@ export default function Home() {
       });
       return;
     }
-    analyzeScriptMutation.mutate(mainScript);
+    analyzeScriptMutation.mutate({
+      script: mainScript,
+      imageStyle: projectSettings.imageStyle,
+      characterNationality: projectSettings.characterNationality,
+    });
   };
 
   const handleGenerateCharacterImage = (character: Character, aspectRatio: AspectRatio) => {
@@ -1567,6 +1767,8 @@ export default function Home() {
     }
     generateScenePromptMutation.mutate({
       sceneId: scene.id,
+      imageStyle: projectSettings.imageStyle,
+      characterNationality: projectSettings.characterNationality,
       script: scene.script,
     });
   };
@@ -1671,6 +1873,11 @@ export default function Home() {
           </TabsList>
 
           <TabsContent value="character-setup" className="space-y-8">
+            <ProjectSettingsPanel 
+              settings={projectSettings}
+              onSettingsChange={handleSettingsChange}
+            />
+
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">

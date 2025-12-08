@@ -92,6 +92,8 @@ export type InsertScene = z.infer<typeof insertSceneSchema>;
 
 export const analyzeScriptRequestSchema = z.object({
   script: z.string().min(1, "스크립트를 입력해주세요"),
+  imageStyle: imageStyleSchema.optional(),
+  characterNationality: characterNationalitySchema.optional(),
 });
 export type AnalyzeScriptRequest = z.infer<typeof analyzeScriptRequestSchema>;
 
@@ -108,12 +110,15 @@ export const generateImageRequestSchema = z.object({
   characterId: z.string().optional(),
   sceneId: z.string().optional(),
   characterReferences: z.array(characterReferenceSchema).optional(),
+  imageStyle: imageStyleSchema.optional(),
 });
 export type GenerateImageRequest = z.infer<typeof generateImageRequestSchema>;
 
 export const generateScenePromptRequestSchema = z.object({
   script: z.string().min(1, "스크립트를 입력해주세요"),
   characters: z.array(characterSchema),
+  imageStyle: imageStyleSchema.optional(),
+  characterNationality: characterNationalitySchema.optional(),
 });
 export type GenerateScenePromptRequest = z.infer<typeof generateScenePromptRequestSchema>;
 

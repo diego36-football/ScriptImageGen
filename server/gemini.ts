@@ -1,9 +1,36 @@
 import { GoogleGenAI } from "@google/genai";
 import * as fs from "fs";
 import * as path from "path";
-import type { Character, CharacterReference } from "@shared/schema";
+import type { Character, CharacterReference, ImageStyle, CharacterNationality } from "@shared/schema";
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY || "" });
+
+const IMAGE_STYLE_LABELS: Record<ImageStyle, string> = {
+  "photorealistic": "Photorealistic",
+  "watercolor": "Watercolor painting style",
+  "cinematic": "Cinematic film style",
+  "pixar": "Pixar 3D animation style",
+  "ghibli": "Studio Ghibli anime style",
+  "anime": "Japanese anime style",
+  "illustration": "Digital illustration style",
+  "oil-painting": "Classical oil painting style",
+};
+
+const NATIONALITY_LABELS: Record<CharacterNationality, string> = {
+  "korean": "Korean (한국인)",
+  "western": "Western/Caucasian (서양인)",
+  "asian": "East Asian (동양인)",
+  "black": "African/Black (흑인)",
+  "mixed": "Mixed ethnicity/Diverse (혼혈/다양)",
+};
+
+const NATIONALITY_DETAILS: Record<CharacterNationality, string> = {
+  "korean": "Korean person with typical Korean facial features, Korean skin tone, and Korean physical characteristics. The character MUST look distinctly Korean, not Western or other Asian ethnicities.",
+  "western": "Western/Caucasian person with typical Western European or American facial features and physical characteristics.",
+  "asian": "East Asian person (Chinese, Japanese, or Korean features) with typical East Asian facial features and physical characteristics.",
+  "black": "African or African-American person with typical African facial features, darker skin tone, and African physical characteristics.",
+  "mixed": "Person of mixed or diverse ethnic background, can have features from multiple ethnicities.",
+};
 
 export interface ExtractedCharacter {
   name: string;
@@ -12,13 +39,25 @@ export interface ExtractedCharacter {
   imagePrompt: string;
 }
 
-export async function analyzeScriptAndExtractCharacters(script: string): Promise<ExtractedCharacter[]> {
+export async function analyzeScriptAndExtractCharacters(
+  script: string,
+  imageStyle?: ImageStyle,
+  characterNationality?: CharacterNationality
+): Promise<ExtractedCharacter[]> {
+  const styleLabel = imageStyle ? IMAGE_STYLE_LABELS[imageStyle] : "Photorealistic";
+  const nationalityLabel = characterNationality ? NATIONALITY_LABELS[characterNationality] : "Korean (한국인)";
+  const nationalityDetails = characterNationality ? NATIONALITY_DETAILS[characterNationality] : NATIONALITY_DETAILS["korean"];
+  
   const systemPrompt = `You are an expert script analyzer. Analyze the given script and extract all characters.
+
+CRITICAL ETHNICITY REQUIREMENT:
+All characters MUST be ${nationalityLabel} ethnicity. ${nationalityDetails}
+This is a strict requirement - do NOT generate characters of other ethnicities unless the script explicitly states otherwise.
 
 For each character, provide:
 1. name: The character's name
 2. description: A brief description of their role and personality  
-3. appearance: Detailed physical appearance description based on context clues in the script
+3. appearance: Detailed physical appearance description. IMPORTANT: The character MUST be ${nationalityLabel}. Include specific ethnic features in the description.
 4. imagePrompt: A high-quality image generation prompt following the 5-STEP FORMULA below
 
 Respond with JSON array in this format:
@@ -27,9 +66,11 @@ Respond with JSON array in this format:
 MANDATORY 5-STEP PROMPT FORMULA for imagePrompt:
 
 1. SUBJECT + DETAILS (주체 + 세부사항):
+   - MUST start with "${nationalityLabel}" ethnicity description
    - Character with specific age and era/year setting
+   - ${nationalityDetails}
    - Detailed clothing descriptions appropriate to the character
-   - Physical features and expression
+   - Physical features and expression typical of ${nationalityLabel} people
 
 2. ENVIRONMENT (환경):
    - Background setting with AT LEAST 3 specific objects
@@ -44,12 +85,14 @@ MANDATORY 5-STEP PROMPT FORMULA for imagePrompt:
    - Camera angle and depth of field
 
 5. STYLE/MOOD (스타일/분위기):
-   - MUST include the word "Photorealistic"
+   - MUST include "${styleLabel}" in the style description
    - Overall artistic direction and atmosphere
 
 OUTPUT REQUIREMENTS for imagePrompt:
 - Total length: 50-100 words
-- MUST include "Photorealistic"
+- MUST include "${styleLabel}" as the art style
+- MUST explicitly state "${nationalityLabel}" ethnicity at the beginning of the prompt
+- Include ethnic-specific physical features
 - Write in English`;
 
   try {
@@ -88,13 +131,22 @@ OUTPUT REQUIREMENTS for imagePrompt:
 
 export async function generateSceneImagePrompt(
   script: string,
-  characters: Character[]
+  characters: Character[],
+  imageStyle?: ImageStyle,
+  characterNationality?: CharacterNationality
 ): Promise<{ prompt: string; characterIds: string[] }> {
+  const styleLabel = imageStyle ? IMAGE_STYLE_LABELS[imageStyle] : "Photorealistic";
+  const nationalityLabel = characterNationality ? NATIONALITY_LABELS[characterNationality] : "Korean (한국인)";
+  const nationalityDetails = characterNationality ? NATIONALITY_DETAILS[characterNationality] : NATIONALITY_DETAILS["korean"];
   const characterDescriptions = characters
     .map((c) => `- ${c.name}: ${c.appearance}`)
     .join("\n");
 
   const systemPrompt = `You are an expert at creating high-quality image generation prompts for scenes using a structured 5-step formula.
+
+CRITICAL ETHNICITY REQUIREMENT:
+All characters in the scene MUST be ${nationalityLabel} ethnicity. ${nationalityDetails}
+This is a strict requirement - maintain the specified ethnicity in all scene descriptions.
 
 Available characters:
 ${characterDescriptions}
@@ -103,10 +155,11 @@ MANDATORY 5-STEP PROMPT FORMULA:
 Your response MUST follow this exact structure in order:
 
 1. SUBJECT + DETAILS (주체 + 세부사항):
+   - MUST specify "${nationalityLabel}" ethnicity for all characters
    - Main subject/characters with specific details
    - Age, era/year setting, specific clothing descriptions
-   - Physical actions and expressions
-   - Example: "A 35-year-old Korean businessman in a tailored navy suit from the 1980s"
+   - Physical actions and expressions with ethnic-specific features
+   - Example: "A 35-year-old ${nationalityLabel} businessman in a tailored navy suit"
 
 2. ENVIRONMENT (환경):
    - Setting with AT LEAST 3 specific background objects
@@ -128,20 +181,21 @@ Your response MUST follow this exact structure in order:
 
 5. STYLE/MOOD (스타일/분위기):
    - Overall artistic direction
-   - MUST include the word "Photorealistic"
+   - MUST include "${styleLabel}" as the art style
    - Emotional atmosphere
-   - Example: "Photorealistic, cinematic tension, muted color palette, film noir aesthetic"
+   - Example: "${styleLabel}, cinematic tension, muted color palette, film noir aesthetic"
 
 OUTPUT REQUIREMENTS:
 - Total prompt length: 50-100 words
-- MUST include "Photorealistic" in the Style section
+- MUST include "${styleLabel}" in the Style section
+- MUST explicitly mention "${nationalityLabel}" ethnicity for characters
 - Use exact character appearances from the provided list
 - Write in English
 
 Respond with JSON:
 {"prompt": "complete 5-step structured prompt", "characterNames": ["names of characters appearing in this scene"]}
 
-IMPORTANT: Characters must match their exact appearance descriptions from the character list above.`;
+IMPORTANT: Characters must match their exact appearance descriptions and be ${nationalityLabel} ethnicity.`;
 
   try {
     const response = await ai.models.generateContent({
