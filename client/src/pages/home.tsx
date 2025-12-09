@@ -265,21 +265,33 @@ function CharacterCard({
   onGenerateImage, 
   onUpdatePrompt,
   onEditImage,
+  onUploadImage,
   onDelete,
   isEditing,
+  isUploading,
 }: {
   character: Character;
   onGenerateImage: () => void;
   onUpdatePrompt: (prompt: string) => void;
   onEditImage: (instruction: string) => void;
+  onUploadImage: (file: File) => void;
   onDelete: () => void;
   isEditing?: boolean;
+  isUploading?: boolean;
 }) {
   const isCurrentlyGenerating = character.status === "generating";
   const [editPrompt, setEditPrompt] = useState(character.imagePrompt);
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const [isEditImageDialogOpen, setIsEditImageDialogOpen] = useState(false);
   const [editImageInstruction, setEditImageInstruction] = useState("");
+  
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      onUploadImage(file);
+    }
+    e.target.value = "";
+  };
   
   const getStatusBadge = () => {
     switch (character.status) {
@@ -476,86 +488,148 @@ function CharacterCard({
                 재생성
               </Button>
             </div>
-            <Dialog open={isEditImageDialogOpen} onOpenChange={setIsEditImageDialogOpen}>
-              <DialogTrigger asChild>
+            <div className="flex gap-2">
+              <Dialog open={isEditImageDialogOpen} onOpenChange={setIsEditImageDialogOpen}>
+                <DialogTrigger asChild>
+                  <Button
+                    variant="outline"
+                    className="flex-1"
+                    disabled={isEditing}
+                    data-testid={`button-edit-image-character-${character.id}`}
+                  >
+                    {isEditing ? (
+                      <>
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                        수정중...
+                      </>
+                    ) : (
+                      <>
+                        <Wand2 className="mr-2 h-4 w-4" />
+                        이미지 수정
+                      </>
+                    )}
+                  </Button>
+                </DialogTrigger>
+                <DialogContent className="max-w-lg">
+                  <DialogHeader>
+                    <DialogTitle className="flex items-center gap-2">
+                      <Wand2 className="h-5 w-5" />
+                      {character.name} - 이미지 수정
+                    </DialogTitle>
+                  </DialogHeader>
+                  <div className="space-y-4">
+                    <div className="rounded-lg border bg-muted/50 p-3">
+                      <p className="text-sm text-muted-foreground">
+                        현재 이미지를 기반으로 수정할 내용을 입력하세요.
+                      </p>
+                      <p className="text-xs text-muted-foreground mt-1">
+                        예: "표정을 슬프게 변경", "배경을 바다로 변경", "옷 색상을 빨간색으로"
+                      </p>
+                    </div>
+                    <Textarea
+                      value={editImageInstruction}
+                      onChange={(e) => setEditImageInstruction(e.target.value)}
+                      className="min-h-[100px]"
+                      placeholder="수정할 내용을 입력하세요..."
+                      data-testid={`textarea-edit-image-${character.id}`}
+                    />
+                  </div>
+                  <DialogFooter>
+                    <Button variant="outline" onClick={() => setIsEditImageDialogOpen(false)}>
+                      취소
+                    </Button>
+                    <Button 
+                      onClick={handleEditImage}
+                      disabled={!editImageInstruction.trim()}
+                      data-testid={`button-confirm-edit-image-${character.id}`}
+                    >
+                      <Wand2 className="mr-2 h-4 w-4" />
+                      수정 적용
+                    </Button>
+                  </DialogFooter>
+                </DialogContent>
+              </Dialog>
+              <label className="flex-1">
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={handleFileChange}
+                  className="hidden"
+                  data-testid={`input-upload-replace-character-${character.id}`}
+                />
                 <Button
                   variant="outline"
                   className="w-full"
-                  disabled={isEditing}
-                  data-testid={`button-edit-image-character-${character.id}`}
+                  disabled={isUploading}
+                  asChild
                 >
-                  {isEditing ? (
+                  <span>
+                    {isUploading ? (
+                      <>
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                        업로드중...
+                      </>
+                    ) : (
+                      <>
+                        <Download className="mr-2 h-4 w-4 rotate-180" />
+                        이미지 교체
+                      </>
+                    )}
+                  </span>
+                </Button>
+              </label>
+            </div>
+          </div>
+        ) : (
+          <div className="space-y-2">
+            <Button
+              className="w-full"
+              onClick={onGenerateImage}
+              disabled={isCurrentlyGenerating || isUploading}
+              data-testid={`button-generate-character-${character.id}`}
+            >
+              {isCurrentlyGenerating ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  생성중...
+                </>
+              ) : (
+                <>
+                  <ImageIcon className="mr-2 h-4 w-4" />
+                  이미지 생성
+                </>
+              )}
+            </Button>
+            <label className="block">
+              <input
+                type="file"
+                accept="image/*"
+                onChange={handleFileChange}
+                className="hidden"
+                data-testid={`input-upload-character-${character.id}`}
+              />
+              <Button
+                variant="outline"
+                className="w-full"
+                disabled={isUploading}
+                asChild
+              >
+                <span>
+                  {isUploading ? (
                     <>
                       <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                      이미지 수정중...
+                      업로드중...
                     </>
                   ) : (
                     <>
-                      <Wand2 className="mr-2 h-4 w-4" />
-                      이미지 수정
+                      <Download className="mr-2 h-4 w-4 rotate-180" />
+                      이미지 업로드
                     </>
                   )}
-                </Button>
-              </DialogTrigger>
-              <DialogContent className="max-w-lg">
-                <DialogHeader>
-                  <DialogTitle className="flex items-center gap-2">
-                    <Wand2 className="h-5 w-5" />
-                    {character.name} - 이미지 수정
-                  </DialogTitle>
-                </DialogHeader>
-                <div className="space-y-4">
-                  <div className="rounded-lg border bg-muted/50 p-3">
-                    <p className="text-sm text-muted-foreground">
-                      현재 이미지를 기반으로 수정할 내용을 입력하세요.
-                    </p>
-                    <p className="text-xs text-muted-foreground mt-1">
-                      예: "표정을 슬프게 변경", "배경을 바다로 변경", "옷 색상을 빨간색으로"
-                    </p>
-                  </div>
-                  <Textarea
-                    value={editImageInstruction}
-                    onChange={(e) => setEditImageInstruction(e.target.value)}
-                    className="min-h-[100px]"
-                    placeholder="수정할 내용을 입력하세요..."
-                    data-testid={`textarea-edit-image-${character.id}`}
-                  />
-                </div>
-                <DialogFooter>
-                  <Button variant="outline" onClick={() => setIsEditImageDialogOpen(false)}>
-                    취소
-                  </Button>
-                  <Button 
-                    onClick={handleEditImage}
-                    disabled={!editImageInstruction.trim()}
-                    data-testid={`button-confirm-edit-image-${character.id}`}
-                  >
-                    <Wand2 className="mr-2 h-4 w-4" />
-                    수정 적용
-                  </Button>
-                </DialogFooter>
-              </DialogContent>
-            </Dialog>
+                </span>
+              </Button>
+            </label>
           </div>
-        ) : (
-          <Button
-            className="w-full"
-            onClick={onGenerateImage}
-            disabled={isCurrentlyGenerating}
-            data-testid={`button-generate-character-${character.id}`}
-          >
-            {isCurrentlyGenerating ? (
-              <>
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                생성중...
-              </>
-            ) : (
-              <>
-                <ImageIcon className="mr-2 h-4 w-4" />
-                이미지 생성
-              </>
-            )}
-          </Button>
         )}
       </div>
     </Card>
@@ -1352,6 +1426,46 @@ export default function Home() {
     },
   });
 
+  const uploadCharacterImageMutation = useMutation({
+    mutationFn: async ({ characterId, file }: { characterId: string; file: File }) => {
+      const formData = new FormData();
+      formData.append("image", file);
+      
+      const response = await fetch("/api/upload-character-image", {
+        method: "POST",
+        body: formData,
+        credentials: "include",
+      });
+      
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.error || "업로드 실패");
+      }
+      
+      return { ...await response.json(), characterId };
+    },
+    onSuccess: (data: { imageUrl: string; characterId: string }) => {
+      setCharacters((prev) =>
+        prev.map((c) =>
+          c.id === data.characterId
+            ? { ...c, generatedImageUrl: data.imageUrl, status: "completed" as const }
+            : c
+        )
+      );
+      toast({
+        title: "이미지 업로드 완료",
+        description: "캐릭터 이미지가 업로드되었습니다.",
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "업로드 실패",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
   const generateCharacterImageMutation = useMutation({
     mutationFn: async ({ characterId, prompt, aspectRatio }: { characterId: string; prompt: string; aspectRatio: AspectRatio }) => {
       const response = await apiRequest("POST", "/api/generate-image", { 
@@ -1613,6 +1727,10 @@ export default function Home() {
       title: "프롬프트 저장됨",
       description: "이미지 프롬프트가 수정되었습니다.",
     });
+  };
+
+  const handleUploadCharacterImage = (characterId: string, file: File) => {
+    uploadCharacterImageMutation.mutate({ characterId, file });
   };
 
   const handleEditCharacterImage = (character: Character, instruction: string, aspectRatio: AspectRatio) => {
@@ -2175,8 +2293,10 @@ export default function Home() {
                       onGenerateImage={() => handleGenerateCharacterImage(character, globalCharacterAspectRatio)}
                       onUpdatePrompt={(prompt) => handleUpdateCharacterPrompt(character.id, prompt)}
                       onEditImage={(instruction) => handleEditCharacterImage(character, instruction, globalCharacterAspectRatio)}
+                      onUploadImage={(file) => handleUploadCharacterImage(character.id, file)}
                       onDelete={() => handleDeleteCharacter(character.id)}
                       isEditing={editCharacterImageMutation.isPending && editCharacterImageMutation.variables?.characterId === character.id}
+                      isUploading={uploadCharacterImageMutation.isPending && uploadCharacterImageMutation.variables?.characterId === character.id}
                     />
                   ))}
                 </div>
