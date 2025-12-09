@@ -1119,6 +1119,7 @@ const IMAGE_STYLES: { value: ImageStyle; label: string }[] = [
   { value: "anime", label: "애니메이션" },
   { value: "illustration", label: "일러스트" },
   { value: "oil-painting", label: "유화" },
+  { value: "stickman", label: "Stick Man" },
 ];
 
 const CHARACTER_NATIONALITIES: { value: CharacterNationality; label: string }[] = [

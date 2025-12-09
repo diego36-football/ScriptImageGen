@@ -30,7 +30,8 @@ export const imageStyleSchema = z.enum([
   "ghibli",
   "anime",
   "illustration",
-  "oil-painting"
+  "oil-painting",
+  "stickman"
 ]);
 export type ImageStyle = z.infer<typeof imageStyleSchema>;
 

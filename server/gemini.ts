@@ -14,6 +14,7 @@ const IMAGE_STYLE_LABELS: Record<ImageStyle, string> = {
   "anime": "Japanese anime style",
   "illustration": "Digital illustration style",
   "oil-painting": "Classical oil painting style",
+  "stickman": "Hand-drawn cartoon illustration, simple stick-figure characters, colored pencil sketch texture, simple bold line art, muted pastel color palette, minimal shading",
 };
 
 const NATIONALITY_LABELS: Record<CharacterNationality, string> = {
