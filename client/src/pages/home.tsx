@@ -262,8 +262,6 @@ function ClickableImage({
 const ASPECT_RATIOS: { value: AspectRatio; label: string }[] = [
   { value: "16:9", label: "16:9 (와이드)" },
   { value: "9:16", label: "9:16 (세로)" },
-  { value: "4:3", label: "4:3 (표준)" },
-  { value: "3:4", label: "3:4 (세로 표준)" },
 ];
 
 function CharacterCard({ 
@@ -1903,10 +1901,11 @@ export default function Home() {
   const generateTTSMutation = useMutation({
     mutationFn: async ({ sceneId, text }: { sceneId: string; text: string }) => {
       const response = await apiRequest("POST", "/api/generate-tts", {
+        sceneId,
         text,
         apiKey: ttsApiKey,
       });
-      return { ...await response.json(), sceneId };
+      return await response.json();
     },
     onSuccess: (data: { audioUrl: string; sceneId: string }) => {
       setScenes((prev) =>

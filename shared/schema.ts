@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const aspectRatioSchema = z.enum(["16:9", "9:16", "4:3", "3:4"]);
+export const aspectRatioSchema = z.enum(["16:9", "9:16"]);
 export type AspectRatio = z.infer<typeof aspectRatioSchema>;
 
 // Project settings schemas
@@ -157,6 +157,13 @@ export const editImageRequestSchema = z.object({
   apiKey: z.string().optional(),
 });
 export type EditImageRequest = z.infer<typeof editImageRequestSchema>;
+
+export const generateTTSRequestSchema = z.object({
+  sceneId: z.string().min(1, "장면 ID가 필요합니다"),
+  text: z.string().min(1, "텍스트가 필요합니다"),
+  apiKey: z.string().min(1, "TTS API 키가 필요합니다"),
+});
+export type GenerateTTSRequest = z.infer<typeof generateTTSRequestSchema>;
 
 export const users = null;
 export const insertUserSchema = z.object({

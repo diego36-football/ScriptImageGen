@@ -19,6 +19,7 @@ import {
   generateScenePromptRequestSchema,
   splitScriptRequestSchema,
   editImageRequestSchema,
+  generateTTSRequestSchema,
   type Character 
 } from "@shared/schema";
 
@@ -248,14 +249,18 @@ export async function registerRoutes(
   // TTS generation endpoint
   app.post("/api/generate-tts", requireAuth, async (req, res) => {
     try {
-      const { text, apiKey, voiceName } = req.body;
-      
-      if (!text || !apiKey) {
-        return res.status(400).json({ error: "텍스트와 API 키가 필요합니다" });
+      const parseResult = generateTTSRequestSchema.safeParse(req.body);
+      if (!parseResult.success) {
+        return res.status(400).json({ 
+          error: parseResult.error.errors.map(e => e.message).join(", ") 
+        });
       }
+      
+      const { sceneId, text, apiKey } = parseResult.data;
+      const voiceName = req.body.voiceName;
 
       const audioUrl = await generateTTS(text, apiKey, voiceName);
-      res.json({ audioUrl });
+      res.json({ sceneId, audioUrl });
     } catch (error) {
       console.error("TTS generation error:", error);
       res.status(500).json({ error: error instanceof Error ? error.message : "TTS 생성 실패" });
