@@ -1238,6 +1238,7 @@ const IMAGE_STYLES: { value: ImageStyle; label: string }[] = [
 ];
 
 const CHARACTER_NATIONALITIES: { value: CharacterNationality; label: string }[] = [
+  { value: "none", label: "해당없음" },
   { value: "korean", label: "한국인" },
   { value: "japanese", label: "일본인" },
   { value: "chinese", label: "중국인" },
@@ -1250,7 +1251,8 @@ const CHARACTER_NATIONALITIES: { value: CharacterNationality; label: string }[] 
 const VIDEO_ASPECT_RATIOS: { value: AspectRatio; label: string }[] = [
   { value: "16:9", label: "16:9 (가로)" },
   { value: "9:16", label: "9:16 (세로)" },
-  { value: "1:1", label: "1:1 (정사각형)" },
+  { value: "4:3", label: "4:3 (표준)" },
+  { value: "3:4", label: "3:4 (세로표준)" },
 ];
 
 interface SettingButtonGroupProps<T extends string> {
@@ -1490,6 +1492,8 @@ export default function Home() {
         title: "장면 분할 완료",
         description: `스크립트가 ${newScenes.length}개의 장면으로 분할되었습니다.`,
       });
+      // Auto-navigate to scene generation stage
+      setStage("scene-generation");
     },
     onError: (error: Error) => {
       toast({

@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const aspectRatioSchema = z.enum(["1:1", "16:9", "9:16", "4:3", "3:4"]);
+export const aspectRatioSchema = z.enum(["16:9", "9:16", "4:3", "3:4"]);
 export type AspectRatio = z.infer<typeof aspectRatioSchema>;
 
 // Project settings schemas
@@ -37,6 +37,7 @@ export const imageStyleSchema = z.enum([
 export type ImageStyle = z.infer<typeof imageStyleSchema>;
 
 export const characterNationalitySchema = z.enum([
+  "none",
   "korean",
   "japanese",
   "chinese",
@@ -112,7 +113,7 @@ export type CharacterReference = z.infer<typeof characterReferenceSchema>;
 
 export const generateImageRequestSchema = z.object({
   prompt: z.string().min(1, "프롬프트가 필요합니다"),
-  aspectRatio: aspectRatioSchema.optional().default("1:1"),
+  aspectRatio: aspectRatioSchema.optional().default("16:9"),
   characterId: z.string().optional(),
   sceneId: z.string().optional(),
   characterReferences: z.array(characterReferenceSchema).optional(),
@@ -149,7 +150,7 @@ export type SceneSegment = z.infer<typeof sceneSegmentSchema>;
 export const editImageRequestSchema = z.object({
   sourceImageUrl: z.string().min(1, "원본 이미지 URL이 필요합니다"),
   editInstruction: z.string().min(1, "수정 지시사항이 필요합니다"),
-  aspectRatio: aspectRatioSchema.optional().default("1:1"),
+  aspectRatio: aspectRatioSchema.optional().default("16:9"),
   characterId: z.string().optional(),
   sceneId: z.string().optional(),
   apiKey: z.string().optional(),
