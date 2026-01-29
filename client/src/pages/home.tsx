@@ -1982,6 +1982,24 @@ export default function Home() {
       });
       return;
     }
+    
+    // When skipping character generation, go directly to scene splitting without extracting characters
+    if (skipCharacterGeneration) {
+      setCharacters([]); // Clear any existing characters
+      toast({
+        title: "장면 분할 시작",
+        description: "캐릭터 추출을 건너뛰고 장면 분할을 진행합니다.",
+      });
+      splitScriptMutation.mutate({
+        script: mainScript,
+        characterNames: [],
+        characterData: [],
+        apiKey: geminiApiKey,
+        desiredSceneCount,
+      });
+      return;
+    }
+    
     analyzeScriptMutation.mutate({
       script: mainScript,
       imageStyle: projectSettings.imageStyle,
@@ -2435,7 +2453,7 @@ export default function Home() {
   };
 
   const canProceedToStage2 = skipCharacterGeneration 
-    ? characters.length > 0 
+    ? scenes.length > 0  // When skipping characters, can proceed once scenes are split
     : characters.some((c) => c.status === "completed");
   const completedCharacters = characters.filter((c) => c.status === "completed").length;
   const completedScenes = scenes.filter((s) => s.status === "completed").length;
@@ -2586,28 +2604,20 @@ export default function Home() {
               </CardContent>
             </Card>
 
-            {/* Show simple character summary when skip is enabled */}
-            {characters.length > 0 && skipCharacterGeneration && (
+            {/* Show scene info when skip character generation is enabled */}
+            {skipCharacterGeneration && scenes.length > 0 && (
               <div className="space-y-4">
                 <Card>
                   <CardHeader className="pb-3">
                     <CardTitle className="flex items-center gap-2 text-base">
-                      <Users className="h-5 w-5" />
-                      추출된 등장인물 ({characters.length}명)
+                      <Film className="h-5 w-5" />
+                      장면 분할 완료 ({scenes.length}개 장면)
                     </CardTitle>
                     <p className="text-sm text-muted-foreground">
-                      캐릭터 이미지 생성을 건너뛰고 장면 생성으로 진행합니다.
+                      캐릭터 추출을 건너뛰고 장면 생성으로 진행합니다. 
+                      공통 스타일 프롬프트에 포함된 캐릭터 스타일이 적용됩니다.
                     </p>
                   </CardHeader>
-                  <CardContent>
-                    <div className="flex flex-wrap gap-2">
-                      {characters.map((char) => (
-                        <Badge key={char.id} variant="secondary">
-                          {char.name}
-                        </Badge>
-                      ))}
-                    </div>
-                  </CardContent>
                 </Card>
 
                 {canProceedToStage2 && (

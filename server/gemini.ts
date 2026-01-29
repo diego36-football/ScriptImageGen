@@ -162,21 +162,31 @@ export async function generateSceneImagePrompt(
   const styleLabel = imageStyle === "custom" && customStylePrompt 
     ? customStylePrompt 
     : (imageStyle ? IMAGE_STYLE_LABELS[imageStyle] : "Photorealistic");
+  
+  // Check if we have characters - if not, skip character-related instructions
+  const hasCharacters = characters && characters.length > 0;
+  
   const nationalityLabel = characterNationality ? NATIONALITY_LABELS[characterNationality] : "Korean (한국인)";
   const nationalityDetails = characterNationality ? NATIONALITY_DETAILS[characterNationality] : NATIONALITY_DETAILS["korean"];
-  const characterDescriptions = characters
-    .map((c) => `- ${c.name}: ${c.appearance}`)
-    .join("\n");
+  const characterDescriptions = hasCharacters
+    ? characters.map((c) => `- ${c.name}: ${c.appearance}`).join("\n")
+    : "";
 
-  const systemPrompt = `You are an expert at creating high-quality image generation prompts for scenes.
-
+  // Build character-related instructions only if we have characters
+  const characterInstructions = hasCharacters ? `
 CRITICAL ETHNICITY REQUIREMENT:
 All characters in the scene MUST be ${nationalityLabel} ethnicity. ${nationalityDetails}
 This is a strict requirement - maintain the specified ethnicity in all scene descriptions.
 
 Available characters:
 ${characterDescriptions}
+` : `
+NOTE: No specific characters have been defined. The style prompt already contains character styling information.
+Focus on creating the scene based on the script content without adding new character descriptions.
+`;
 
+  const systemPrompt = `You are an expert at creating high-quality image generation prompts for scenes.
+${characterInstructions}
 MANDATORY 5-STEP PROMPT FORMULA:
 Your prompt MUST follow this EXACT structure in this EXACT order, with each section flowing into the next as a single coherent sentence:
 
@@ -192,11 +202,13 @@ Your prompt MUST follow this EXACT structure in this EXACT order, with each sect
    - Example: "Medium shot, eye-level angle"
 
 3. VISUAL METAPHORICAL SCENE DESCRIPTION (시각적 장면 묘사) - THIRD:
-   - Main subject/characters with specific details
-   - MUST specify "${nationalityLabel}" ethnicity for all characters
+   - Main subject with specific details based on the script content
+   ${hasCharacters ? `- MUST specify "${nationalityLabel}" ethnicity for all characters
    - Age, clothing, physical actions and expressions
    - Use exact character appearances from the provided list
-   - Example: "A 35-year-old ${nationalityLabel} businessman in a tailored navy suit, standing confidently"
+   - Example: "A 35-year-old ${nationalityLabel} businessman in a tailored navy suit, standing confidently"` : `- Describe the scene subjects as implied by the style prompt
+   - Do NOT add new character names or descriptions
+   - Focus on actions, emotions, and the scene context from the script`}
 
 4. SPECIFIC TEXTURES & ENVIRONMENTAL DETAILS (텍스처 및 환경 디테일) - FOURTH:
    - Setting with AT LEAST 3 specific background objects
@@ -217,9 +229,9 @@ OUTPUT FORMAT:
 - Do NOT repeat the style at the end
 
 Respond with JSON:
-{"prompt": "complete structured prompt following the 5-step formula", "characterNames": ["names of characters appearing in this scene"]}
+{"prompt": "complete structured prompt following the 5-step formula", "characterNames": [${hasCharacters ? '"names of characters appearing in this scene"' : ''}]}
 
-IMPORTANT: The prompt must flow naturally as one sentence, starting with the style and ending with lighting. Do not repeat elements.`;
+IMPORTANT: The prompt must flow naturally as one sentence, starting with the style and ending with lighting. Do not repeat elements.${!hasCharacters ? ' Since no characters are defined, return an empty characterNames array.' : ''}`;
 
   try {
     const response = await ai.models.generateContent({
