@@ -137,7 +137,11 @@ export type GenerateScenePromptRequest = z.infer<typeof generateScenePromptReque
 export const splitScriptRequestSchema = z.object({
   script: z.string().min(1, "스크립트를 입력해주세요"),
   characterNames: z.array(z.string()),
-  desiredSceneCount: z.number().int().min(1).max(100).optional(),
+  desiredSceneCount: z.number({ invalid_type_error: "장면 수는 숫자여야 합니다" })
+    .int({ message: "장면 수는 정수여야 합니다" })
+    .min(1, "장면 수는 최소 1이어야 합니다")
+    .max(200, "장면 수는 최대 200까지만 가능합니다")
+    .optional(),
   apiKey: z.string().optional(),
 });
 export type SplitScriptRequest = z.infer<typeof splitScriptRequestSchema>;

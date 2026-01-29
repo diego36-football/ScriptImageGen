@@ -2545,7 +2545,7 @@ export default function Home() {
                       <input
                         type="number"
                         min="1"
-                        max="100"
+                        max="200"
                         placeholder="자동"
                         className="w-20 h-9 px-2 text-sm border rounded-md bg-background"
                         value={desiredSceneCount || ""}
