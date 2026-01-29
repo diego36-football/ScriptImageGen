@@ -1007,7 +1007,7 @@ function ScenePanel({
                         </Badge>
                       ))}
                     </div>
-                    {missingCharacterImages.length > 0 && (
+                    {!skipCharacterReference && missingCharacterImages.length > 0 && (
                       <Alert variant="destructive" className="py-2">
                         <AlertTriangle className="h-4 w-4" />
                         <AlertDescription className="text-xs">
@@ -2516,6 +2516,46 @@ export default function Home() {
                 </div>
               </CardContent>
             </Card>
+
+            {/* Show simple character summary when skip is enabled */}
+            {characters.length > 0 && skipCharacterGeneration && (
+              <div className="space-y-4">
+                <Card>
+                  <CardHeader className="pb-3">
+                    <CardTitle className="flex items-center gap-2 text-base">
+                      <Users className="h-5 w-5" />
+                      추출된 등장인물 ({characters.length}명)
+                    </CardTitle>
+                    <p className="text-sm text-muted-foreground">
+                      캐릭터 이미지 생성을 건너뛰고 장면 생성으로 진행합니다.
+                    </p>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="flex flex-wrap gap-2">
+                      {characters.map((char) => (
+                        <Badge key={char.id} variant="secondary">
+                          {char.name}
+                        </Badge>
+                      ))}
+                    </div>
+                  </CardContent>
+                </Card>
+
+                {canProceedToStage2 && (
+                  <div className="flex justify-center pt-4">
+                    <Button
+                      size="lg"
+                      onClick={() => setStage("scene-generation")}
+                      data-testid="button-proceed-stage-2-skip"
+                    >
+                      <Film className="mr-2 h-4 w-4" />
+                      2단계로 진행하기
+                      <ChevronRight className="ml-2 h-4 w-4" />
+                    </Button>
+                  </div>
+                )}
+              </div>
+            )}
 
             {characters.length > 0 && !skipCharacterGeneration && (
               <div className="space-y-4">
