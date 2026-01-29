@@ -58,7 +58,9 @@ import {
   BookOpen, 
   Clock as ClockIcon, 
   Palette, 
-  Globe 
+  Globe,
+  Scissors,
+  Combine 
 } from "lucide-react";
 
 const COST_PER_IMAGE = 0.03;
@@ -651,7 +653,11 @@ function ScenePanel({
   onEditImage,
   onCharacterChange,
   onDelete,
+  onSplit,
+  onMergeWithNext,
   isEditing,
+  skipCharacterReference,
+  isLastScene,
 }: {
   scene: Scene;
   characters: Character[];
@@ -662,7 +668,11 @@ function ScenePanel({
   onEditImage: (instruction: string) => void;
   onCharacterChange: (characterIds: string[]) => void;
   onDelete: () => void;
+  onSplit: () => void;
+  onMergeWithNext: () => void;
   isEditing?: boolean;
+  skipCharacterReference?: boolean;
+  isLastScene?: boolean;
 }) {
   const isCurrentlyGenerating = scene.status === "generating";
   const sceneCharacters = characters.filter((c) => scene.characterIds.includes(c.id));
@@ -761,54 +771,78 @@ function ScenePanel({
             >
               <Minus className="h-4 w-4" />
             </Button>
-            <div className="flex items-center gap-1 ml-2">
-              <div className="flex -space-x-1">
-                {sceneCharacters.map((char) => (
-                  <div
-                    key={char.id}
-                    className="relative group"
-                    title={`${char.name}${char.generatedImageUrl ? ' (참조 이미지 있음)' : ' (참조 이미지 없음)'}`}
-                  >
-                    {char.generatedImageUrl ? (
-                      <img
-                        src={char.generatedImageUrl}
-                        alt={char.name}
-                        className="h-8 w-8 rounded-full border-2 border-background object-cover ring-2 ring-green-500"
-                        data-testid={`avatar-scene-character-${scene.id}-${char.id}`}
-                      />
-                    ) : (
-                      <div className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-background bg-muted ring-2 ring-orange-400">
-                        <User className="h-4 w-4 text-muted-foreground" />
-                      </div>
-                    )}
-                    <button
-                      onClick={() => handleRemoveCharacter(char.id)}
-                      className="absolute -top-1 -right-1 h-4 w-4 rounded-full bg-destructive text-destructive-foreground flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
-                      title={`${char.name} 제거`}
-                      data-testid={`button-remove-character-${scene.id}-${char.id}`}
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-7 w-7 text-muted-foreground"
+              onClick={onSplit}
+              disabled={!scene.script || scene.script.trim().length < 20}
+              title="장면 분할"
+              data-testid={`button-split-scene-${scene.id}`}
+            >
+              <Scissors className="h-4 w-4" />
+            </Button>
+            {!isLastScene && (
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-7 w-7 text-muted-foreground"
+                onClick={onMergeWithNext}
+                title="다음 장면과 합치기"
+                data-testid={`button-merge-scene-${scene.id}`}
+              >
+                <Combine className="h-4 w-4" />
+              </Button>
+            )}
+            {!skipCharacterReference && (
+              <div className="flex items-center gap-1 ml-2">
+                <div className="flex -space-x-1">
+                  {sceneCharacters.map((char) => (
+                    <div
+                      key={char.id}
+                      className="relative group"
+                      title={`${char.name}${char.generatedImageUrl ? ' (참조 이미지 있음)' : ' (참조 이미지 없음)'}`}
                     >
-                      <X className="h-3 w-3" />
-                    </button>
-                  </div>
-                ))}
-              </div>
-              {sceneCharacters.length > 0 && (
-                <span className="ml-1 text-xs text-muted-foreground">
-                  {sceneCharacters.length}명
-                </span>
-              )}
-              <Popover open={isCharacterPopoverOpen} onOpenChange={setIsCharacterPopoverOpen}>
-                <PopoverTrigger asChild>
-                  <Button
-                    variant="outline"
-                    size="icon"
-                    className="h-8 w-8 rounded-full ml-1"
-                    disabled={availableCharacters.length === 0}
-                    data-testid={`button-add-character-${scene.id}`}
-                  >
-                    <Plus className="h-4 w-4" />
-                  </Button>
-                </PopoverTrigger>
+                      {char.generatedImageUrl ? (
+                        <img
+                          src={char.generatedImageUrl}
+                          alt={char.name}
+                          className="h-8 w-8 rounded-full border-2 border-background object-cover ring-2 ring-green-500"
+                          data-testid={`avatar-scene-character-${scene.id}-${char.id}`}
+                        />
+                      ) : (
+                        <div className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-background bg-muted ring-2 ring-orange-400">
+                          <User className="h-4 w-4 text-muted-foreground" />
+                        </div>
+                      )}
+                      <button
+                        onClick={() => handleRemoveCharacter(char.id)}
+                        className="absolute -top-1 -right-1 h-4 w-4 rounded-full bg-destructive text-destructive-foreground flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
+                        title={`${char.name} 제거`}
+                        data-testid={`button-remove-character-${scene.id}-${char.id}`}
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+                {sceneCharacters.length > 0 && (
+                  <span className="ml-1 text-xs text-muted-foreground">
+                    {sceneCharacters.length}명
+                  </span>
+                )}
+                <Popover open={isCharacterPopoverOpen} onOpenChange={setIsCharacterPopoverOpen}>
+                  <PopoverTrigger asChild>
+                    <Button
+                      variant="outline"
+                      size="icon"
+                      className="h-8 w-8 rounded-full ml-1"
+                      disabled={availableCharacters.length === 0}
+                      data-testid={`button-add-character-${scene.id}`}
+                    >
+                      <Plus className="h-4 w-4" />
+                    </Button>
+                  </PopoverTrigger>
                 <PopoverContent className="w-64 p-2" align="start">
                   <div className="space-y-1">
                     <p className="text-sm font-medium mb-2">등장인물 추가</p>
@@ -846,7 +880,8 @@ function ScenePanel({
                   </div>
                 </PopoverContent>
               </Popover>
-            </div>
+              </div>
+            )}
           </div>
           {getStatusBadge()}
         </div>
@@ -1968,6 +2003,111 @@ export default function Home() {
     });
   };
 
+  const handleSplitScene = (sceneId: string) => {
+    const currentSceneIndex = scenes.findIndex((s) => s.id === sceneId);
+    if (currentSceneIndex === -1) return;
+    
+    const currentScene = scenes[currentSceneIndex];
+    const script = currentScene.script.trim();
+    
+    if (script.length < 20) {
+      toast({
+        title: "분할 불가",
+        description: "스크립트가 너무 짧아서 분할할 수 없습니다.",
+        variant: "destructive",
+      });
+      return;
+    }
+    
+    const midPoint = Math.floor(script.length / 2);
+    
+    let splitPoint = script.indexOf('\n', midPoint - 20);
+    if (splitPoint === -1 || splitPoint > midPoint + 50) {
+      splitPoint = script.lastIndexOf(' ', midPoint + 20);
+    }
+    if (splitPoint === -1 || splitPoint < 10) {
+      splitPoint = midPoint;
+    }
+    
+    const firstHalf = script.substring(0, splitPoint).trim();
+    const secondHalf = script.substring(splitPoint).trim();
+    
+    if (!firstHalf || !secondHalf) {
+      toast({
+        title: "분할 불가",
+        description: "스크립트를 적절히 분할할 수 없습니다.",
+        variant: "destructive",
+      });
+      return;
+    }
+    
+    setScenes((prev) => {
+      const sceneIndex = prev.findIndex((s) => s.id === sceneId);
+      if (sceneIndex === -1) return prev;
+      
+      const scene = prev[sceneIndex];
+      
+      const newScene: Scene = {
+        id: `scene_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+        index: sceneIndex + 1,
+        script: secondHalf,
+        characterIds: [...scene.characterIds],
+        status: "pending" as const,
+      };
+      
+      const updatedCurrentScene = {
+        ...scene,
+        script: firstHalf,
+        status: "pending" as const,
+        imagePrompt: undefined,
+        generatedImageUrl: undefined,
+      };
+      
+      const newScenes = [...prev];
+      newScenes[sceneIndex] = updatedCurrentScene;
+      newScenes.splice(sceneIndex + 1, 0, newScene);
+      
+      return newScenes.map((s, idx) => ({ ...s, index: idx }));
+    });
+    
+    toast({
+      title: "장면 분할됨",
+      description: "장면이 두 개로 분할되었습니다.",
+    });
+  };
+
+  const handleMergeScenes = (sceneId: string) => {
+    setScenes((prev) => {
+      const sceneIndex = prev.findIndex((s) => s.id === sceneId);
+      if (sceneIndex === -1 || sceneIndex >= prev.length - 1) return prev;
+      
+      const currentScene = prev[sceneIndex];
+      const nextScene = prev[sceneIndex + 1];
+      
+      const mergedScript = `${currentScene.script}\n\n${nextScene.script}`.trim();
+      const mergedCharacterIds = Array.from(new Set([...currentScene.characterIds, ...nextScene.characterIds]));
+      
+      const mergedScene: Scene = {
+        ...currentScene,
+        script: mergedScript,
+        characterIds: mergedCharacterIds,
+        status: mergedScript ? "pending" as const : "empty" as const,
+        imagePrompt: undefined,
+        generatedImageUrl: undefined,
+      };
+      
+      const newScenes = prev.filter((s) => s.id !== nextScene.id);
+      const updatedSceneIndex = newScenes.findIndex((s) => s.id === sceneId);
+      newScenes[updatedSceneIndex] = mergedScene;
+      
+      return newScenes.map((s, idx) => ({ ...s, index: idx }));
+    });
+    toast({
+      title: "장면 합치기 완료",
+      description: "두 장면이 하나로 합쳐졌습니다.",
+    });
+  };
+
   const handleGenerateScenePrompt = (scene: Scene) => {
     if (!scene.script.trim()) {
       toast({
@@ -2259,7 +2399,7 @@ export default function Home() {
               </CardContent>
             </Card>
 
-            {characters.length > 0 && (
+            {characters.length > 0 && !skipCharacterGeneration && (
               <div className="space-y-4">
                 <div className="flex items-center justify-between gap-2 flex-wrap">
                   <div className="flex items-center gap-4">
@@ -2500,14 +2640,18 @@ export default function Home() {
                         onEditImage={(instruction) => handleEditSceneImage(scene, instruction, globalSceneAspectRatio)}
                         onCharacterChange={(characterIds) => handleSceneCharacterChange(scene.id, characterIds)}
                         onDelete={() => handleDeleteScene(scene.id)}
+                        onSplit={() => handleSplitScene(scene.id)}
+                        onMergeWithNext={() => handleMergeScenes(scene.id)}
                         isEditing={editSceneImageMutation.isPending && editSceneImageMutation.variables?.sceneId === scene.id}
+                        skipCharacterReference={skipCharacterGeneration}
+                        isLastScene={scene.index === scenes.length - 1}
                       />
                     ))}
                   </div>
                 </ScrollArea>
               </div>
 
-              <CharacterSidebar characters={characters} />
+              {!skipCharacterGeneration && <CharacterSidebar characters={characters} />}
             </div>
           </TabsContent>
         </Tabs>
