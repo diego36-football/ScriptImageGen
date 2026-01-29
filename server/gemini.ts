@@ -25,6 +25,7 @@ const IMAGE_STYLE_LABELS: Record<ImageStyle, string> = {
 };
 
 const NATIONALITY_LABELS: Record<CharacterNationality, string> = {
+  "none": "",
   "korean": "Korean (한국인)",
   "japanese": "Japanese (일본인)",
   "chinese": "Chinese (중국인)",
@@ -35,6 +36,7 @@ const NATIONALITY_LABELS: Record<CharacterNationality, string> = {
 };
 
 const NATIONALITY_DETAILS: Record<CharacterNationality, string> = {
+  "none": "",
   "korean": "Korean person with typical Korean facial features, Korean skin tone, and Korean physical characteristics. The character MUST look distinctly Korean, not Western or other Asian ethnicities.",
   "japanese": "Japanese person with typical Japanese facial features, Japanese skin tone, and Japanese physical characteristics. The character MUST look distinctly Japanese.",
   "chinese": "Chinese person with typical Chinese facial features, Chinese skin tone, and Chinese physical characteristics. The character MUST look distinctly Chinese.",

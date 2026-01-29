@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { Button } from "@/components/ui/button";
@@ -258,7 +258,6 @@ function ClickableImage({
 }
 
 const ASPECT_RATIOS: { value: AspectRatio; label: string }[] = [
-  { value: "1:1", label: "1:1 (정사각형)" },
   { value: "16:9", label: "16:9 (와이드)" },
   { value: "9:16", label: "9:16 (세로)" },
   { value: "4:3", label: "4:3 (표준)" },
@@ -668,7 +667,7 @@ function ScenePanel({
   onEditImage: (instruction: string) => void;
   onCharacterChange: (characterIds: string[]) => void;
   onDelete: () => void;
-  onSplit: () => void;
+  onSplit: (cursorPosition: number) => void;
   onMergeWithNext: () => void;
   isEditing?: boolean;
   skipCharacterReference?: boolean;
@@ -683,6 +682,8 @@ function ScenePanel({
   const [isCharacterPopoverOpen, setIsCharacterPopoverOpen] = useState(false);
   const [isEditImageDialogOpen, setIsEditImageDialogOpen] = useState(false);
   const [editImageInstruction, setEditImageInstruction] = useState("");
+  const [cursorPosition, setCursorPosition] = useState(0);
+  const scriptTextareaRef = useRef<HTMLTextAreaElement>(null);
 
   const handleAddCharacter = (characterId: string) => {
     onCharacterChange([...scene.characterIds, characterId]);
@@ -775,9 +776,12 @@ function ScenePanel({
               variant="ghost"
               size="icon"
               className="h-7 w-7 text-muted-foreground"
-              onClick={onSplit}
+              onClick={() => {
+                const pos = scriptTextareaRef.current?.selectionStart ?? cursorPosition;
+                onSplit(pos);
+              }}
               disabled={!scene.script || scene.script.trim().length < 20}
-              title="장면 분할"
+              title="커서 위치에서 장면 분할"
               data-testid={`button-split-scene-${scene.id}`}
             >
               <Scissors className="h-4 w-4" />
@@ -893,10 +897,14 @@ function ScenePanel({
             <div>
               <label className="mb-2 block text-sm font-medium">스크립트</label>
               <Textarea
+                ref={scriptTextareaRef}
                 placeholder="이 장면의 스크립트를 입력하세요..."
                 className="min-h-[120px] resize-none font-mono text-sm"
                 value={scene.script}
                 onChange={(e) => onScriptChange(e.target.value)}
+                onSelect={(e) => setCursorPosition((e.target as HTMLTextAreaElement).selectionStart)}
+                onClick={(e) => setCursorPosition((e.target as HTMLTextAreaElement).selectionStart)}
+                onKeyUp={(e) => setCursorPosition((e.target as HTMLTextAreaElement).selectionStart)}
                 data-testid={`textarea-scene-script-${scene.id}`}
               />
               <div className="mt-1 flex items-center justify-between gap-2">
@@ -1436,7 +1444,7 @@ export default function Home() {
     imageStyle: "photorealistic",
     characterNationality: "korean",
   });
-  const [globalCharacterAspectRatio, setGlobalCharacterAspectRatio] = useState<AspectRatio>("1:1");
+  const [globalCharacterAspectRatio, setGlobalCharacterAspectRatio] = useState<AspectRatio>("16:9");
   const [globalSceneAspectRatio, setGlobalSceneAspectRatio] = useState<AspectRatio>("16:9");
   const [scenes, setScenes] = useState<Scene[]>([]);
   const [isAddCharacterDialogOpen, setIsAddCharacterDialogOpen] = useState(false);
@@ -1490,8 +1498,6 @@ export default function Home() {
         title: "장면 분할 완료",
         description: `스크립트가 ${newScenes.length}개의 장면으로 분할되었습니다.`,
       });
-      // Auto-navigate to scene generation stage
-      setStage("scene-generation");
     },
     onError: (error: Error) => {
       toast({
@@ -2005,12 +2011,12 @@ export default function Home() {
     });
   };
 
-  const handleSplitScene = (sceneId: string) => {
+  const handleSplitScene = (sceneId: string, cursorPosition: number) => {
     const currentSceneIndex = scenes.findIndex((s) => s.id === sceneId);
     if (currentSceneIndex === -1) return;
     
     const currentScene = scenes[currentSceneIndex];
-    const script = currentScene.script.trim();
+    const script = currentScene.script;
     
     if (script.length < 20) {
       toast({
@@ -2021,14 +2027,12 @@ export default function Home() {
       return;
     }
     
-    const midPoint = Math.floor(script.length / 2);
+    // Use cursor position directly
+    let splitPoint = cursorPosition;
     
-    let splitPoint = script.indexOf('\n', midPoint - 20);
-    if (splitPoint === -1 || splitPoint > midPoint + 50) {
-      splitPoint = script.lastIndexOf(' ', midPoint + 20);
-    }
-    if (splitPoint === -1 || splitPoint < 10) {
-      splitPoint = midPoint;
+    // Fallback to midpoint if cursor is at start or end
+    if (splitPoint <= 0 || splitPoint >= script.length) {
+      splitPoint = Math.floor(script.length / 2);
     }
     
     const firstHalf = script.substring(0, splitPoint).trim();
@@ -2037,7 +2041,7 @@ export default function Home() {
     if (!firstHalf || !secondHalf) {
       toast({
         title: "분할 불가",
-        description: "스크립트를 적절히 분할할 수 없습니다.",
+        description: "커서를 스크립트 중간에 위치시키고 분할해주세요.",
         variant: "destructive",
       });
       return;
@@ -2642,7 +2646,7 @@ export default function Home() {
                         onEditImage={(instruction) => handleEditSceneImage(scene, instruction, globalSceneAspectRatio)}
                         onCharacterChange={(characterIds) => handleSceneCharacterChange(scene.id, characterIds)}
                         onDelete={() => handleDeleteScene(scene.id)}
-                        onSplit={() => handleSplitScene(scene.id)}
+                        onSplit={(cursorPosition) => handleSplitScene(scene.id, cursorPosition)}
                         onMergeWithNext={() => handleMergeScenes(scene.id)}
                         isEditing={editSceneImageMutation.isPending && editSceneImageMutation.variables?.sceneId === scene.id}
                         skipCharacterReference={skipCharacterGeneration}
