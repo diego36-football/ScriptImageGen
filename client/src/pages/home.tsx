@@ -1251,8 +1251,6 @@ const CHARACTER_NATIONALITIES: { value: CharacterNationality; label: string }[] 
 const VIDEO_ASPECT_RATIOS: { value: AspectRatio; label: string }[] = [
   { value: "16:9", label: "16:9 (가로)" },
   { value: "9:16", label: "9:16 (세로)" },
-  { value: "4:3", label: "4:3 (표준)" },
-  { value: "3:4", label: "3:4 (세로표준)" },
 ];
 
 interface SettingButtonGroupProps<T extends string> {
