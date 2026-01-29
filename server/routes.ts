@@ -211,7 +211,12 @@ export async function registerRoutes(
         return res.status(400).json({ error: parsed.error.message });
       }
 
-      const scenes = await splitScriptIntoScenes(parsed.data.script, parsed.data.characterNames, parsed.data.apiKey);
+      const scenes = await splitScriptIntoScenes(
+        parsed.data.script, 
+        parsed.data.characterNames, 
+        parsed.data.desiredSceneCount,
+        parsed.data.apiKey
+      );
 
       res.json(scenes);
     } catch (error) {
@@ -256,8 +261,7 @@ export async function registerRoutes(
         });
       }
       
-      const { sceneId, text, apiKey } = parseResult.data;
-      const voiceName = req.body.voiceName;
+      const { sceneId, text, apiKey, voiceName } = parseResult.data;
 
       const audioUrl = await generateTTS(text, apiKey, voiceName);
       res.json({ sceneId, audioUrl });

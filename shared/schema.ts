@@ -137,9 +137,25 @@ export type GenerateScenePromptRequest = z.infer<typeof generateScenePromptReque
 export const splitScriptRequestSchema = z.object({
   script: z.string().min(1, "스크립트를 입력해주세요"),
   characterNames: z.array(z.string()),
+  desiredSceneCount: z.number().int().min(1).max(100).optional(),
   apiKey: z.string().optional(),
 });
 export type SplitScriptRequest = z.infer<typeof splitScriptRequestSchema>;
+
+export const ttsVoiceSchema = z.enum([
+  "ko-KR-Standard-A",
+  "ko-KR-Standard-B", 
+  "ko-KR-Standard-C",
+  "ko-KR-Standard-D",
+  "ko-KR-Wavenet-A",
+  "ko-KR-Wavenet-B",
+  "ko-KR-Wavenet-C",
+  "ko-KR-Wavenet-D",
+  "ko-KR-Neural2-A",
+  "ko-KR-Neural2-B",
+  "ko-KR-Neural2-C",
+]);
+export type TTSVoice = z.infer<typeof ttsVoiceSchema>;
 
 export const sceneSegmentSchema = z.object({
   sceneNumber: z.number(),
@@ -162,6 +178,7 @@ export const generateTTSRequestSchema = z.object({
   sceneId: z.string().min(1, "장면 ID가 필요합니다"),
   text: z.string().min(1, "텍스트가 필요합니다"),
   apiKey: z.string().min(1, "TTS API 키가 필요합니다"),
+  voiceName: ttsVoiceSchema.optional().default("ko-KR-Wavenet-A"),
 });
 export type GenerateTTSRequest = z.infer<typeof generateTTSRequestSchema>;
 

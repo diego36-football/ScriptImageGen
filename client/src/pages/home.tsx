@@ -1358,6 +1358,20 @@ function SettingButtonGroup<T extends string>({
   );
 }
 
+const TTS_VOICES: { value: string; label: string }[] = [
+  { value: "ko-KR-Wavenet-A", label: "여성 A (Wavenet)" },
+  { value: "ko-KR-Wavenet-B", label: "여성 B (Wavenet)" },
+  { value: "ko-KR-Wavenet-C", label: "남성 A (Wavenet)" },
+  { value: "ko-KR-Wavenet-D", label: "남성 B (Wavenet)" },
+  { value: "ko-KR-Neural2-A", label: "여성 A (Neural2)" },
+  { value: "ko-KR-Neural2-B", label: "여성 B (Neural2)" },
+  { value: "ko-KR-Neural2-C", label: "남성 A (Neural2)" },
+  { value: "ko-KR-Standard-A", label: "여성 A (Standard)" },
+  { value: "ko-KR-Standard-B", label: "여성 B (Standard)" },
+  { value: "ko-KR-Standard-C", label: "남성 A (Standard)" },
+  { value: "ko-KR-Standard-D", label: "남성 B (Standard)" },
+];
+
 function ProjectSettingsPanel({
   settings,
   onSettingsChange,
@@ -1367,6 +1381,8 @@ function ProjectSettingsPanel({
   onGeminiApiKeyChange,
   ttsApiKey,
   onTtsApiKeyChange,
+  ttsVoice,
+  onTtsVoiceChange,
   skipCharacterGeneration,
   onSkipCharacterGenerationChange,
 }: {
@@ -1378,6 +1394,8 @@ function ProjectSettingsPanel({
   onGeminiApiKeyChange: (key: string) => void;
   ttsApiKey: string;
   onTtsApiKeyChange: (key: string) => void;
+  ttsVoice: string;
+  onTtsVoiceChange: (voice: string) => void;
   skipCharacterGeneration: boolean;
   onSkipCharacterGenerationChange: (skip: boolean) => void;
 }) {
@@ -1488,6 +1506,28 @@ function ProjectSettingsPanel({
               음성 생성을 위해 Google Cloud TTS API 키가 필요합니다
             </p>
           </div>
+
+          <div className="space-y-2">
+            <Label className="flex items-center gap-2 text-sm font-medium">
+              <Volume2 className="h-4 w-4" />
+              TTS 음성 선택
+            </Label>
+            <Select value={ttsVoice} onValueChange={onTtsVoiceChange}>
+              <SelectTrigger data-testid="select-tts-voice">
+                <SelectValue placeholder="음성 선택" />
+              </SelectTrigger>
+              <SelectContent>
+                {TTS_VOICES.map((voice) => (
+                  <SelectItem key={voice.value} value={voice.value}>
+                    {voice.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <p className="text-xs text-muted-foreground">
+              Wavenet: 가장 자연스러운 음성 / Neural2: 고품질 음성 / Standard: 기본 음성
+            </p>
+          </div>
           
           <div className="flex items-center space-x-2">
             <Checkbox
@@ -1535,7 +1575,9 @@ export default function Home() {
   const [customStylePrompt, setCustomStylePrompt] = useState("");
   const [geminiApiKey, setGeminiApiKey] = useState("");
   const [ttsApiKey, setTtsApiKey] = useState("");
+  const [ttsVoice, setTtsVoice] = useState("ko-KR-Wavenet-A");
   const [skipCharacterGeneration, setSkipCharacterGeneration] = useState(false);
+  const [desiredSceneCount, setDesiredSceneCount] = useState<number | undefined>(undefined);
 
   const handleSettingsChange = (newSettings: Partial<ProjectSettings>) => {
     setProjectSettings((prev) => ({ ...prev, ...newSettings }));
@@ -1545,8 +1587,8 @@ export default function Home() {
   };
 
   const splitScriptMutation = useMutation({
-    mutationFn: async ({ script, characterNames, characterData, apiKey }: { script: string; characterNames: string[]; characterData: Character[]; apiKey: string }) => {
-      const response = await apiRequest("POST", "/api/split-script", { script, characterNames, apiKey });
+    mutationFn: async ({ script, characterNames, characterData, apiKey, desiredSceneCount }: { script: string; characterNames: string[]; characterData: Character[]; apiKey: string; desiredSceneCount?: number }) => {
+      const response = await apiRequest("POST", "/api/split-script", { script, characterNames, desiredSceneCount, apiKey });
       const sceneSegments = await response.json();
       return { sceneSegments, characterData };
     },
@@ -1615,6 +1657,7 @@ export default function Home() {
         characterNames: data.map((c) => c.name),
         characterData: data,
         apiKey: geminiApiKey,
+        desiredSceneCount,
       });
     },
     onError: (error: Error) => {
@@ -1904,6 +1947,7 @@ export default function Home() {
         sceneId,
         text,
         apiKey: ttsApiKey,
+        voiceName: ttsVoice,
       });
       return await response.json();
     },
@@ -2468,6 +2512,8 @@ export default function Home() {
               onGeminiApiKeyChange={setGeminiApiKey}
               ttsApiKey={ttsApiKey}
               onTtsApiKeyChange={setTtsApiKey}
+              ttsVoice={ttsVoice}
+              onTtsVoiceChange={setTtsVoice}
               skipCharacterGeneration={skipCharacterGeneration}
               onSkipCharacterGenerationChange={setSkipCharacterGeneration}
             />
@@ -2487,10 +2533,33 @@ export default function Home() {
                   onChange={(e) => setMainScript(e.target.value)}
                   data-testid="textarea-main-script"
                 />
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-sm text-muted-foreground" data-testid="text-script-length">
-                    {mainScript.length.toLocaleString()} 자
-                  </span>
+                <div className="flex items-center justify-between gap-4 flex-wrap">
+                  <div className="flex items-center gap-4">
+                    <span className="text-sm text-muted-foreground" data-testid="text-script-length">
+                      {mainScript.length.toLocaleString()} 자
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <label className="text-sm text-muted-foreground whitespace-nowrap">
+                        장면 수:
+                      </label>
+                      <input
+                        type="number"
+                        min="1"
+                        max="100"
+                        placeholder="자동"
+                        className="w-20 h-9 px-2 text-sm border rounded-md bg-background"
+                        value={desiredSceneCount || ""}
+                        onChange={(e) => {
+                          const value = e.target.value;
+                          setDesiredSceneCount(value ? parseInt(value, 10) : undefined);
+                        }}
+                        data-testid="input-desired-scene-count"
+                      />
+                      <span className="text-xs text-muted-foreground">
+                        (비워두면 자동 분할)
+                      </span>
+                    </div>
+                  </div>
                   <Button
                     onClick={handleAnalyzeScript}
                     disabled={analyzeScriptMutation.isPending || splitScriptMutation.isPending || !mainScript.trim()}

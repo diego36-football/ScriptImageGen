@@ -168,7 +168,7 @@ export async function generateSceneImagePrompt(
     .map((c) => `- ${c.name}: ${c.appearance}`)
     .join("\n");
 
-  const systemPrompt = `You are an expert at creating high-quality image generation prompts for scenes using a structured 5-step formula.
+  const systemPrompt = `You are an expert at creating high-quality image generation prompts for scenes.
 
 CRITICAL ETHNICITY REQUIREMENT:
 All characters in the scene MUST be ${nationalityLabel} ethnicity. ${nationalityDetails}
@@ -178,50 +178,48 @@ Available characters:
 ${characterDescriptions}
 
 MANDATORY 5-STEP PROMPT FORMULA:
-Your response MUST follow this exact structure in order:
+Your prompt MUST follow this EXACT structure in this EXACT order, with each section flowing into the next as a single coherent sentence:
 
-1. SUBJECT + DETAILS (주체 + 세부사항):
-   - MUST specify "${nationalityLabel}" ethnicity for all characters
+[Common Style] + [Camera Shot] + [Visual Metaphorical Scene Description] + [Specific Textures & Environmental Details] + [Contextual Lighting]
+
+1. COMMON STYLE (공통 스타일) - FIRST:
+   - Start with: "${styleLabel}"
+   - This sets the overall artistic direction
+
+2. CAMERA SHOT (카메라 샷) - SECOND:
+   - Shot type: wide shot, medium shot, close-up, extreme close-up
+   - Camera angle: eye-level, low angle, high angle, bird's eye view
+   - Example: "Medium shot, eye-level angle"
+
+3. VISUAL METAPHORICAL SCENE DESCRIPTION (시각적 장면 묘사) - THIRD:
    - Main subject/characters with specific details
-   - Age, era/year setting, specific clothing descriptions
-   - Physical actions and expressions with ethnic-specific features
-   - Example: "A 35-year-old ${nationalityLabel} businessman in a tailored navy suit"
+   - MUST specify "${nationalityLabel}" ethnicity for all characters
+   - Age, clothing, physical actions and expressions
+   - Use exact character appearances from the provided list
+   - Example: "A 35-year-old ${nationalityLabel} businessman in a tailored navy suit, standing confidently"
 
-2. ENVIRONMENT (환경):
+4. SPECIFIC TEXTURES & ENVIRONMENTAL DETAILS (텍스처 및 환경 디테일) - FOURTH:
    - Setting with AT LEAST 3 specific background objects
-   - Describe spatial relationships and distances
-   - Include textures and materials
-   - Example: "Inside a cramped office with wooden desk, rotary phone, stacked files, and venetian blinds"
+   - Describe materials, textures, spatial relationships
+   - Example: "wooden desk with leather inlay, stacked manila folders, brass desk lamp, venetian blinds"
 
-3. LIGHTING (조명):
+5. CONTEXTUAL LIGHTING (맥락적 조명) - FIFTH/LAST:
    - Specific light source and direction
    - Color temperature and quality
-   - Shadows and highlights
-   - Example: "Warm tungsten light from desk lamp casting long shadows, golden hour sunlight through window"
+   - Shadows and mood
+   - Example: "warm tungsten light casting long shadows, golden hour sunlight filtering through window"
 
-4. CAMERA/COMPOSITION (카메라/구도):
-   - Shot type (wide, medium, close-up)
-   - Camera angle and perspective
-   - Depth of field and focus point
-   - Example: "Medium shot, eye-level angle, shallow depth of field with subject in sharp focus"
-
-5. STYLE/MOOD (스타일/분위기):
-   - Overall artistic direction
-   - MUST include "${styleLabel}" as the art style
-   - Emotional atmosphere
-   - Example: "${styleLabel}, cinematic tension, muted color palette, film noir aesthetic"
-
-OUTPUT REQUIREMENTS:
-- Total prompt length: 50-100 words
-- MUST include "${styleLabel}" in the Style section
-- MUST explicitly mention "${nationalityLabel}" ethnicity for characters
-- Use exact character appearances from the provided list
-- Write in English
+OUTPUT FORMAT:
+- Single flowing prompt combining all 5 elements
+- Total length: 50-100 words
+- MUST start with "${styleLabel}"
+- Write entirely in English
+- Do NOT repeat the style at the end
 
 Respond with JSON:
-{"prompt": "complete 5-step structured prompt", "characterNames": ["names of characters appearing in this scene"]}
+{"prompt": "complete structured prompt following the 5-step formula", "characterNames": ["names of characters appearing in this scene"]}
 
-IMPORTANT: Characters must match their exact appearance descriptions and be ${nationalityLabel} ethnicity.`;
+IMPORTANT: The prompt must flow naturally as one sentence, starting with the style and ending with lighting. Do not repeat elements.`;
 
   try {
     const response = await ai.models.generateContent({
@@ -260,13 +258,7 @@ IMPORTANT: Characters must match their exact appearance descriptions and be ${na
         })
         .map((c) => c.id);
       
-      // Prepend custom style prompt if provided
-      let finalPrompt = result.prompt;
-      if (imageStyle === "custom" && customStylePrompt) {
-        finalPrompt = `${customStylePrompt}. ${result.prompt}`;
-      }
-      
-      return { prompt: finalPrompt, characterIds };
+      return { prompt: result.prompt, characterIds };
     }
     throw new Error("Empty response from model");
   } catch (error) {
@@ -284,12 +276,18 @@ export interface SceneSegment {
 export async function splitScriptIntoScenes(
   script: string,
   characterNames: string[],
+  desiredSceneCount?: number,
   apiKey?: string
 ): Promise<SceneSegment[]> {
   const ai = apiKey ? createAI(apiKey) : defaultAI;
+  
+  const sceneCountInstruction = desiredSceneCount && desiredSceneCount > 0
+    ? `IMPORTANT: You MUST divide the script into EXACTLY ${desiredSceneCount} scenes. Distribute the content evenly across all ${desiredSceneCount} scenes.`
+    : `Divide the script based on NATURAL paragraph breaks, scene changes, or narrative beats. Let the content determine the scene count. Typically scripts may have anywhere from 3 to 30+ scenes depending on length and complexity.`;
+  
   const systemPrompt = `You are an expert script analyzer specializing in dividing scripts into distinct scenes.
 
-Your task is to divide the given script into natural scenes based on the content structure. Each scene should:
+Your task is to divide the given script into scenes. Each scene should:
 1. Capture a distinct moment, action, or beat in the story
 2. Be self-contained enough to generate a meaningful image
 3. Include relevant character names from the provided list
@@ -297,10 +295,9 @@ Your task is to divide the given script into natural scenes based on the content
 
 Available characters: ${characterNames.join(", ")}
 
-IMPORTANT GUIDELINES:
-- Divide the script based on NATURAL paragraph breaks, scene changes, or narrative beats
-- Do NOT force a specific number of scenes - let the content determine the scene count
-- Typically scripts may have anywhere from 3 to 30+ scenes depending on length and complexity
+${sceneCountInstruction}
+
+GUIDELINES:
 - Each scene should be a meaningful segment that can be visualized
 - Include character names that appear or are referenced in each scene
 - Preserve the original Korean text, do not translate
