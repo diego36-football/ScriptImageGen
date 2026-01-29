@@ -60,7 +60,9 @@ import {
   Palette, 
   Globe,
   Scissors,
-  Combine 
+  Combine,
+  Volume2,
+  Video 
 } from "lucide-react";
 
 const COST_PER_IMAGE = 0.03;
@@ -654,9 +656,13 @@ function ScenePanel({
   onDelete,
   onSplit,
   onMergeWithNext,
+  onGenerateTTS,
+  onGenerateVideo,
   isEditing,
+  isGeneratingTTS,
   skipCharacterReference,
   isLastScene,
+  hasTtsApiKey,
 }: {
   scene: Scene;
   characters: Character[];
@@ -669,9 +675,13 @@ function ScenePanel({
   onDelete: () => void;
   onSplit: (cursorPosition: number) => void;
   onMergeWithNext: () => void;
+  onGenerateTTS: () => void;
+  onGenerateVideo: () => void;
   isEditing?: boolean;
+  isGeneratingTTS?: boolean;
   skipCharacterReference?: boolean;
   isLastScene?: boolean;
+  hasTtsApiKey?: boolean;
 }) {
   const isCurrentlyGenerating = scene.status === "generating";
   const sceneCharacters = characters.filter((c) => scene.characterIds.includes(c.id));
@@ -1149,6 +1159,55 @@ function ScenePanel({
                   )}
                 </Button>
               )}
+              
+              {/* TTS and Video buttons */}
+              <div className="flex gap-2 mt-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="flex-1"
+                  onClick={onGenerateTTS}
+                  disabled={!scene.script.trim() || isGeneratingTTS || !hasTtsApiKey}
+                  title={hasTtsApiKey ? "스크립트를 음성으로 변환" : "TTS API 키를 입력하세요"}
+                  data-testid={`button-generate-tts-${scene.id}`}
+                >
+                  {isGeneratingTTS ? (
+                    <>
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      생성중...
+                    </>
+                  ) : (
+                    <>
+                      <Volume2 className="mr-2 h-4 w-4" />
+                      음성 생성
+                    </>
+                  )}
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="flex-1"
+                  onClick={onGenerateVideo}
+                  disabled={!scene.generatedImageUrl}
+                  title="이미지를 영상으로 변환"
+                  data-testid={`button-generate-video-${scene.id}`}
+                >
+                  <Video className="mr-2 h-4 w-4" />
+                  영상 생성
+                </Button>
+              </div>
+              
+              {/* Audio player */}
+              {scene.generatedAudioUrl && (
+                <div className="mt-2">
+                  <audio 
+                    controls 
+                    className="w-full h-8"
+                    src={scene.generatedAudioUrl}
+                    data-testid={`audio-scene-${scene.id}`}
+                  />
+                </div>
+              )}
             </div>
           </div>
         </div>
@@ -1308,6 +1367,8 @@ function ProjectSettingsPanel({
   onCustomStylePromptChange,
   geminiApiKey,
   onGeminiApiKeyChange,
+  ttsApiKey,
+  onTtsApiKeyChange,
   skipCharacterGeneration,
   onSkipCharacterGenerationChange,
 }: {
@@ -1317,6 +1378,8 @@ function ProjectSettingsPanel({
   onCustomStylePromptChange: (prompt: string) => void;
   geminiApiKey: string;
   onGeminiApiKeyChange: (key: string) => void;
+  ttsApiKey: string;
+  onTtsApiKeyChange: (key: string) => void;
   skipCharacterGeneration: boolean;
   onSkipCharacterGenerationChange: (skip: boolean) => void;
 }) {
@@ -1410,6 +1473,23 @@ function ProjectSettingsPanel({
               이미지 생성을 위해 Gemini API 키가 필요합니다
             </p>
           </div>
+
+          <div className="space-y-2">
+            <Label className="flex items-center gap-2 text-sm font-medium">
+              <Key className="h-4 w-4" />
+              Google TTS API 키
+            </Label>
+            <Input
+              type="password"
+              value={ttsApiKey}
+              onChange={(e) => onTtsApiKeyChange(e.target.value)}
+              placeholder="Google Cloud TTS API 키를 입력하세요"
+              data-testid="input-tts-api-key"
+            />
+            <p className="text-xs text-muted-foreground">
+              음성 생성을 위해 Google Cloud TTS API 키가 필요합니다
+            </p>
+          </div>
           
           <div className="flex items-center space-x-2">
             <Checkbox
@@ -1456,6 +1536,7 @@ export default function Home() {
   const [batchProgress, setBatchProgress] = useState({ current: 0, total: 0, phase: "" as "prompt" | "image" | "" });
   const [customStylePrompt, setCustomStylePrompt] = useState("");
   const [geminiApiKey, setGeminiApiKey] = useState("");
+  const [ttsApiKey, setTtsApiKey] = useState("");
   const [skipCharacterGeneration, setSkipCharacterGeneration] = useState(false);
 
   const handleSettingsChange = (newSettings: Partial<ProjectSettings>) => {
@@ -1813,6 +1894,36 @@ export default function Home() {
       );
       toast({
         title: "이미지 수정 실패",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
+  const generateTTSMutation = useMutation({
+    mutationFn: async ({ sceneId, text }: { sceneId: string; text: string }) => {
+      const response = await apiRequest("POST", "/api/generate-tts", {
+        text,
+        apiKey: ttsApiKey,
+      });
+      return { ...await response.json(), sceneId };
+    },
+    onSuccess: (data: { audioUrl: string; sceneId: string }) => {
+      setScenes((prev) =>
+        prev.map((s) =>
+          s.id === data.sceneId
+            ? { ...s, generatedAudioUrl: data.audioUrl }
+            : s
+        )
+      );
+      toast({
+        title: "음성 생성 완료",
+        description: "TTS 음성이 생성되었습니다.",
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "음성 생성 실패",
         description: error.message,
         variant: "destructive",
       });
@@ -2356,6 +2467,8 @@ export default function Home() {
               onCustomStylePromptChange={setCustomStylePrompt}
               geminiApiKey={geminiApiKey}
               onGeminiApiKeyChange={setGeminiApiKey}
+              ttsApiKey={ttsApiKey}
+              onTtsApiKeyChange={setTtsApiKey}
               skipCharacterGeneration={skipCharacterGeneration}
               onSkipCharacterGenerationChange={setSkipCharacterGeneration}
             />
@@ -2648,9 +2761,18 @@ export default function Home() {
                         onDelete={() => handleDeleteScene(scene.id)}
                         onSplit={(cursorPosition) => handleSplitScene(scene.id, cursorPosition)}
                         onMergeWithNext={() => handleMergeScenes(scene.id)}
+                        onGenerateTTS={() => generateTTSMutation.mutate({ sceneId: scene.id, text: scene.script })}
+                        onGenerateVideo={() => {
+                          toast({
+                            title: "영상 생성",
+                            description: "외부 영상 생성 API가 곧 연동됩니다.",
+                          });
+                        }}
                         isEditing={editSceneImageMutation.isPending && editSceneImageMutation.variables?.sceneId === scene.id}
+                        isGeneratingTTS={generateTTSMutation.isPending && generateTTSMutation.variables?.sceneId === scene.id}
                         skipCharacterReference={skipCharacterGeneration}
                         isLastScene={scene.index === scenes.length - 1}
+                        hasTtsApiKey={!!ttsApiKey}
                       />
                     ))}
                   </div>

@@ -74,6 +74,7 @@ export const sceneSchema = z.object({
   imagePrompt: z.string().optional(),
   characterIds: z.array(z.string()),
   generatedImageUrl: z.string().optional(),
+  generatedAudioUrl: z.string().optional(),
   status: z.enum(["empty", "pending", "generating", "completed", "error"]),
 });
 

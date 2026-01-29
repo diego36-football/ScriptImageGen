@@ -259,7 +259,14 @@ IMPORTANT: Characters must match their exact appearance descriptions and be ${na
           });
         })
         .map((c) => c.id);
-      return { prompt: result.prompt, characterIds };
+      
+      // Prepend custom style prompt if provided
+      let finalPrompt = result.prompt;
+      if (imageStyle === "custom" && customStylePrompt) {
+        finalPrompt = `${customStylePrompt}. ${result.prompt}`;
+      }
+      
+      return { prompt: finalPrompt, characterIds };
     }
     throw new Error("Empty response from model");
   } catch (error) {
@@ -534,5 +541,60 @@ Important: Maintain the same art style, character features, and quality as the o
   } catch (error) {
     console.error("Failed to edit image:", error);
     throw new Error(`이미지 수정 실패: ${error}`);
+  }
+}
+
+// Google TTS function
+export async function generateTTS(
+  text: string,
+  apiKey: string,
+  voiceName: string = "ko-KR-Standard-A"
+): Promise<string> {
+  try {
+    const response = await fetch(
+      `https://texttospeech.googleapis.com/v1/text:synthesize?key=${apiKey}`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          input: { text },
+          voice: {
+            languageCode: "ko-KR",
+            name: voiceName,
+          },
+          audioConfig: {
+            audioEncoding: "MP3",
+            speakingRate: 1.0,
+            pitch: 0,
+          },
+        }),
+      }
+    );
+
+    if (!response.ok) {
+      const error = await response.json();
+      throw new Error(error.error?.message || "TTS 생성 실패");
+    }
+
+    const data = await response.json();
+    const audioContent = data.audioContent;
+
+    // Save the audio file
+    const fileName = `tts_${Date.now()}_${Math.random().toString(36).substr(2, 9)}.mp3`;
+    const uploadsDir = path.join(process.cwd(), "uploads");
+    
+    if (!fs.existsSync(uploadsDir)) {
+      fs.mkdirSync(uploadsDir, { recursive: true });
+    }
+    
+    const filePath = path.join(uploadsDir, fileName);
+    fs.writeFileSync(filePath, Buffer.from(audioContent, "base64"));
+    
+    return `/uploads/${fileName}`;
+  } catch (error) {
+    console.error("Failed to generate TTS:", error);
+    throw new Error(`TTS 생성 실패: ${error}`);
   }
 }

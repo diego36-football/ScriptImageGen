@@ -10,6 +10,7 @@ import {
   generateImage,
   editImage,
   splitScriptIntoScenes,
+  generateTTS,
   type AspectRatio
 } from "./gemini";
 import { 
@@ -163,7 +164,7 @@ export async function registerRoutes(
         return res.status(400).json({ error: parsed.error.message });
       }
 
-      const aspectRatio = (parsed.data.aspectRatio || "1:1") as AspectRatio;
+      const aspectRatio = (parsed.data.aspectRatio || "16:9") as AspectRatio;
       const characterReferences = parsed.data.characterReferences;
       
       const imageUrl = await generateImage(parsed.data.prompt, aspectRatio, characterReferences, parsed.data.apiKey);
@@ -225,7 +226,7 @@ export async function registerRoutes(
         return res.status(400).json({ error: parsed.error.message });
       }
 
-      const aspectRatio = (parsed.data.aspectRatio || "1:1") as AspectRatio;
+      const aspectRatio = (parsed.data.aspectRatio || "16:9") as AspectRatio;
       const newImageUrl = await editImage(
         parsed.data.sourceImageUrl, 
         parsed.data.editInstruction,
@@ -241,6 +242,23 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Image edit error:", error);
       res.status(500).json({ error: error instanceof Error ? error.message : "이미지 수정 실패" });
+    }
+  });
+
+  // TTS generation endpoint
+  app.post("/api/generate-tts", requireAuth, async (req, res) => {
+    try {
+      const { text, apiKey, voiceName } = req.body;
+      
+      if (!text || !apiKey) {
+        return res.status(400).json({ error: "텍스트와 API 키가 필요합니다" });
+      }
+
+      const audioUrl = await generateTTS(text, apiKey, voiceName);
+      res.json({ audioUrl });
+    } catch (error) {
+      console.error("TTS generation error:", error);
+      res.status(500).json({ error: error instanceof Error ? error.message : "TTS 생성 실패" });
     }
   });
 
