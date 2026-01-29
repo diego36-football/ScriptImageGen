@@ -50,6 +50,9 @@ import type {
 } from "@shared/schema";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Label } from "@/components/ui/label";
+import { Input } from "@/components/ui/input";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Key } from "lucide-react";
 import { 
   Ratio, 
   BookOpen, 
@@ -269,6 +272,7 @@ function CharacterCard({
   onDelete,
   isEditing,
   isUploading,
+  skipImageGeneration,
 }: {
   character: Character;
   onGenerateImage: () => void;
@@ -278,6 +282,7 @@ function CharacterCard({
   onDelete: () => void;
   isEditing?: boolean;
   isUploading?: boolean;
+  skipImageGeneration?: boolean;
 }) {
   const isCurrentlyGenerating = character.status === "generating";
   const [editPrompt, setEditPrompt] = useState(character.imagePrompt);
@@ -481,7 +486,7 @@ function CharacterCard({
                 variant="secondary"
                 className="flex-1"
                 onClick={onGenerateImage}
-                disabled={isCurrentlyGenerating || isEditing}
+                disabled={isCurrentlyGenerating || isEditing || skipImageGeneration}
                 data-testid={`button-regenerate-character-${character.id}`}
               >
                 <ImageIcon className="mr-2 h-4 w-4" />
@@ -585,7 +590,7 @@ function CharacterCard({
             <Button
               className="w-full"
               onClick={onGenerateImage}
-              disabled={isCurrentlyGenerating || isUploading}
+              disabled={isCurrentlyGenerating || isUploading || skipImageGeneration}
               data-testid={`button-generate-character-${character.id}`}
             >
               {isCurrentlyGenerating ? (
@@ -1194,10 +1199,13 @@ const IMAGE_STYLES: { value: ImageStyle; label: string }[] = [
   { value: "illustration", label: "일러스트" },
   { value: "oil-painting", label: "유화" },
   { value: "stickman", label: "Stick Man" },
+  { value: "custom", label: "커스텀" },
 ];
 
 const CHARACTER_NATIONALITIES: { value: CharacterNationality; label: string }[] = [
   { value: "korean", label: "한국인" },
+  { value: "japanese", label: "일본인" },
+  { value: "chinese", label: "중국인" },
   { value: "western", label: "서양인" },
   { value: "asian", label: "동양인" },
   { value: "black", label: "흑인" },
@@ -1253,9 +1261,21 @@ function SettingButtonGroup<T extends string>({
 function ProjectSettingsPanel({
   settings,
   onSettingsChange,
+  customStylePrompt,
+  onCustomStylePromptChange,
+  geminiApiKey,
+  onGeminiApiKeyChange,
+  skipCharacterGeneration,
+  onSkipCharacterGenerationChange,
 }: {
   settings: ProjectSettings;
   onSettingsChange: (settings: Partial<ProjectSettings>) => void;
+  customStylePrompt: string;
+  onCustomStylePromptChange: (prompt: string) => void;
+  geminiApiKey: string;
+  onGeminiApiKeyChange: (key: string) => void;
+  skipCharacterGeneration: boolean;
+  onSkipCharacterGenerationChange: (skip: boolean) => void;
 }) {
   return (
     <Card className="mb-6" data-testid="card-project-settings">
@@ -1305,6 +1325,22 @@ function ProjectSettingsPanel({
           testIdPrefix="btn-style"
         />
         
+        {settings.imageStyle === "custom" && (
+          <div className="space-y-2 pl-6 border-l-2 border-primary/30">
+            <Label className="text-sm font-medium">공통 스타일 프롬프트</Label>
+            <p className="text-xs text-muted-foreground">
+              모든 이미지 생성 시 적용될 스타일 프롬프트를 입력하세요
+            </p>
+            <Textarea
+              value={customStylePrompt}
+              onChange={(e) => onCustomStylePromptChange(e.target.value)}
+              placeholder="예: Watercolor painting style with soft pastel colors, dreamy atmosphere, artistic brush strokes"
+              className="min-h-[80px]"
+              data-testid="textarea-custom-style-prompt"
+            />
+          </div>
+        )}
+        
         <SettingButtonGroup
           label="등장인물 국적"
           icon={<Globe className="h-4 w-4" />}
@@ -1313,6 +1349,40 @@ function ProjectSettingsPanel({
           onChange={(value) => onSettingsChange({ characterNationality: value })}
           testIdPrefix="btn-nationality"
         />
+        
+        <div className="border-t pt-6 space-y-4">
+          <div className="space-y-2">
+            <Label className="flex items-center gap-2 text-sm font-medium">
+              <Key className="h-4 w-4" />
+              Gemini API 키
+            </Label>
+            <Input
+              type="password"
+              value={geminiApiKey}
+              onChange={(e) => onGeminiApiKeyChange(e.target.value)}
+              placeholder="Google AI Studio에서 발급받은 API 키를 입력하세요"
+              data-testid="input-gemini-api-key"
+            />
+            <p className="text-xs text-muted-foreground">
+              이미지 생성을 위해 Gemini API 키가 필요합니다
+            </p>
+          </div>
+          
+          <div className="flex items-center space-x-2">
+            <Checkbox
+              id="skip-character-generation"
+              checked={skipCharacterGeneration}
+              onCheckedChange={(checked) => onSkipCharacterGenerationChange(checked as boolean)}
+              data-testid="checkbox-skip-character-generation"
+            />
+            <Label 
+              htmlFor="skip-character-generation" 
+              className="text-sm font-normal cursor-pointer"
+            >
+              캐릭터 이미지 생성 건너뛰기
+            </Label>
+          </div>
+        </div>
       </CardContent>
     </Card>
   );
@@ -1341,6 +1411,9 @@ export default function Home() {
   const [newCharacterPrompt, setNewCharacterPrompt] = useState("");
   const [isBatchGenerating, setIsBatchGenerating] = useState(false);
   const [batchProgress, setBatchProgress] = useState({ current: 0, total: 0, phase: "" as "prompt" | "image" | "" });
+  const [customStylePrompt, setCustomStylePrompt] = useState("");
+  const [geminiApiKey, setGeminiApiKey] = useState("");
+  const [skipCharacterGeneration, setSkipCharacterGeneration] = useState(false);
 
   const handleSettingsChange = (newSettings: Partial<ProjectSettings>) => {
     setProjectSettings((prev) => ({ ...prev, ...newSettings }));
@@ -1350,8 +1423,8 @@ export default function Home() {
   };
 
   const splitScriptMutation = useMutation({
-    mutationFn: async ({ script, characterNames, characterData }: { script: string; characterNames: string[]; characterData: Character[] }) => {
-      const response = await apiRequest("POST", "/api/split-script", { script, characterNames });
+    mutationFn: async ({ script, characterNames, characterData, apiKey }: { script: string; characterNames: string[]; characterData: Character[]; apiKey: string }) => {
+      const response = await apiRequest("POST", "/api/split-script", { script, characterNames, apiKey });
       const sceneSegments = await response.json();
       return { sceneSegments, characterData };
     },
@@ -1393,15 +1466,19 @@ export default function Home() {
   });
 
   const analyzeScriptMutation = useMutation({
-    mutationFn: async ({ script, imageStyle, characterNationality }: { 
+    mutationFn: async ({ script, imageStyle, characterNationality, customStylePrompt, apiKey }: { 
       script: string; 
       imageStyle: ImageStyle; 
       characterNationality: CharacterNationality;
+      customStylePrompt?: string;
+      apiKey: string;
     }) => {
       const response = await apiRequest("POST", "/api/analyze-script", { 
         script, 
         imageStyle, 
-        characterNationality 
+        characterNationality,
+        customStylePrompt: imageStyle === "custom" ? customStylePrompt : undefined,
+        apiKey,
       });
       return response.json();
     },
@@ -1415,6 +1492,7 @@ export default function Home() {
         script: mainScript,
         characterNames: data.map((c) => c.name),
         characterData: data,
+        apiKey: geminiApiKey,
       });
     },
     onError: (error: Error) => {
@@ -1467,11 +1545,12 @@ export default function Home() {
   });
 
   const generateCharacterImageMutation = useMutation({
-    mutationFn: async ({ characterId, prompt, aspectRatio }: { characterId: string; prompt: string; aspectRatio: AspectRatio }) => {
+    mutationFn: async ({ characterId, prompt, aspectRatio, apiKey }: { characterId: string; prompt: string; aspectRatio: AspectRatio; apiKey: string }) => {
       const response = await apiRequest("POST", "/api/generate-image", { 
         prompt, 
         characterId,
         aspectRatio,
+        apiKey,
       });
       return response.json();
     },
@@ -1505,17 +1584,21 @@ export default function Home() {
   });
 
   const generateScenePromptMutation = useMutation({
-    mutationFn: async ({ sceneId, script, imageStyle, characterNationality }: { 
+    mutationFn: async ({ sceneId, script, imageStyle, characterNationality, customStylePrompt, apiKey }: { 
       sceneId: string; 
       script: string; 
       imageStyle: ImageStyle;
       characterNationality: CharacterNationality;
+      customStylePrompt?: string;
+      apiKey: string;
     }) => {
       const response = await apiRequest("POST", "/api/generate-scene-prompt", {
         script,
         characters,
         imageStyle,
         characterNationality,
+        customStylePrompt: imageStyle === "custom" ? customStylePrompt : undefined,
+        apiKey,
       });
       return { ...await response.json(), sceneId };
     },
@@ -1546,18 +1629,21 @@ export default function Home() {
       sceneId, 
       prompt, 
       aspectRatio,
-      characterReferences 
+      characterReferences,
+      apiKey
     }: { 
       sceneId: string; 
       prompt: string; 
       aspectRatio: AspectRatio;
       characterReferences: CharacterReference[];
+      apiKey: string;
     }) => {
       const response = await apiRequest("POST", "/api/generate-image", {
         prompt,
         sceneId,
         aspectRatio,
         characterReferences,
+        apiKey,
       });
       return { ...await response.json(), sceneId };
     },
@@ -1607,6 +1693,7 @@ export default function Home() {
         editInstruction,
         characterId,
         aspectRatio,
+        apiKey: geminiApiKey,
       });
       return response.json();
     },
@@ -1656,6 +1743,7 @@ export default function Home() {
         editInstruction,
         sceneId,
         aspectRatio,
+        apiKey: geminiApiKey,
       });
       return { ...await response.json(), sceneId };
     },
@@ -1701,6 +1789,8 @@ export default function Home() {
       script: mainScript,
       imageStyle: projectSettings.imageStyle,
       characterNationality: projectSettings.characterNationality,
+      customStylePrompt,
+      apiKey: geminiApiKey,
     });
   };
 
@@ -1714,6 +1804,7 @@ export default function Home() {
       characterId: character.id,
       prompt: character.imagePrompt,
       aspectRatio,
+      apiKey: geminiApiKey,
     });
   };
 
@@ -1891,6 +1982,8 @@ export default function Home() {
       imageStyle: projectSettings.imageStyle,
       characterNationality: projectSettings.characterNationality,
       script: scene.script,
+      customStylePrompt,
+      apiKey: geminiApiKey,
     });
   };
 
@@ -1924,6 +2017,7 @@ export default function Home() {
       prompt: scene.imagePrompt,
       aspectRatio: globalSceneAspectRatio,
       characterReferences,
+      apiKey: geminiApiKey,
     });
   };
 
@@ -1963,6 +2057,8 @@ export default function Home() {
           characters,
           imageStyle: projectSettings.imageStyle,
           characterNationality: projectSettings.characterNationality,
+          customStylePrompt: projectSettings.imageStyle === "custom" ? customStylePrompt : undefined,
+          apiKey: geminiApiKey,
         });
         const promptData = await promptResponse.json();
 
@@ -1997,6 +2093,7 @@ export default function Home() {
           prompt: promptData.prompt,
           aspectRatio: globalSceneAspectRatio,
           characterReferences,
+          apiKey: geminiApiKey,
         });
         const imageData = await imageResponse.json();
 
@@ -2037,7 +2134,9 @@ export default function Home() {
     }
   };
 
-  const canProceedToStage2 = characters.some((c) => c.status === "completed");
+  const canProceedToStage2 = skipCharacterGeneration 
+    ? characters.length > 0 
+    : characters.some((c) => c.status === "completed");
   const completedCharacters = characters.filter((c) => c.status === "completed").length;
   const completedScenes = scenes.filter((s) => s.status === "completed").length;
 
@@ -2107,6 +2206,12 @@ export default function Home() {
             <ProjectSettingsPanel 
               settings={projectSettings}
               onSettingsChange={handleSettingsChange}
+              customStylePrompt={customStylePrompt}
+              onCustomStylePromptChange={setCustomStylePrompt}
+              geminiApiKey={geminiApiKey}
+              onGeminiApiKeyChange={setGeminiApiKey}
+              skipCharacterGeneration={skipCharacterGeneration}
+              onSkipCharacterGenerationChange={setSkipCharacterGeneration}
             />
 
             <Card>
@@ -2272,7 +2377,7 @@ export default function Home() {
                             handleGenerateCharacterImage(character, globalCharacterAspectRatio);
                           });
                       }}
-                      disabled={characters.every((c) => c.status === "generating" || c.status === "completed")}
+                      disabled={skipCharacterGeneration || characters.every((c) => c.status === "generating" || c.status === "completed")}
                       data-testid="button-generate-all-characters"
                     >
                       <ImageIcon className="mr-2 h-4 w-4" />
@@ -2297,6 +2402,7 @@ export default function Home() {
                       onDelete={() => handleDeleteCharacter(character.id)}
                       isEditing={editCharacterImageMutation.isPending && editCharacterImageMutation.variables?.characterId === character.id}
                       isUploading={uploadCharacterImageMutation.isPending && uploadCharacterImageMutation.variables?.characterId === character.id}
+                      skipImageGeneration={skipCharacterGeneration}
                     />
                   ))}
                 </div>

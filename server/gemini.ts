@@ -3,7 +3,13 @@ import * as fs from "fs";
 import * as path from "path";
 import type { Character, CharacterReference, ImageStyle, CharacterNationality } from "@shared/schema";
 
-const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY || "" });
+// Create a new AI instance with the provided API key
+function createAI(apiKey: string) {
+  return new GoogleGenAI({ apiKey });
+}
+
+// Default fallback for backward compatibility
+const defaultAI = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY || "" });
 
 const IMAGE_STYLE_LABELS: Record<ImageStyle, string> = {
   "photorealistic": "Photorealistic",
@@ -15,10 +21,13 @@ const IMAGE_STYLE_LABELS: Record<ImageStyle, string> = {
   "illustration": "Digital illustration style",
   "oil-painting": "Classical oil painting style",
   "stickman": "Hand-drawn cartoon illustration, simple stick-figure characters, colored pencil sketch texture, simple bold line art, muted pastel color palette, minimal shading",
+  "custom": "", // Will be replaced with custom prompt
 };
 
 const NATIONALITY_LABELS: Record<CharacterNationality, string> = {
   "korean": "Korean (한국인)",
+  "japanese": "Japanese (일본인)",
+  "chinese": "Chinese (중국인)",
   "western": "Western/Caucasian (서양인)",
   "asian": "East Asian (동양인)",
   "black": "African/Black (흑인)",
@@ -27,6 +36,8 @@ const NATIONALITY_LABELS: Record<CharacterNationality, string> = {
 
 const NATIONALITY_DETAILS: Record<CharacterNationality, string> = {
   "korean": "Korean person with typical Korean facial features, Korean skin tone, and Korean physical characteristics. The character MUST look distinctly Korean, not Western or other Asian ethnicities.",
+  "japanese": "Japanese person with typical Japanese facial features, Japanese skin tone, and Japanese physical characteristics. The character MUST look distinctly Japanese.",
+  "chinese": "Chinese person with typical Chinese facial features, Chinese skin tone, and Chinese physical characteristics. The character MUST look distinctly Chinese.",
   "western": "Western/Caucasian person with typical Western European or American facial features and physical characteristics.",
   "asian": "East Asian person (Chinese, Japanese, or Korean features) with typical East Asian facial features and physical characteristics.",
   "black": "African or African-American person with typical African facial features, darker skin tone, and African physical characteristics.",
@@ -43,9 +54,15 @@ export interface ExtractedCharacter {
 export async function analyzeScriptAndExtractCharacters(
   script: string,
   imageStyle?: ImageStyle,
-  characterNationality?: CharacterNationality
+  characterNationality?: CharacterNationality,
+  customStylePrompt?: string,
+  apiKey?: string
 ): Promise<ExtractedCharacter[]> {
-  const styleLabel = imageStyle ? IMAGE_STYLE_LABELS[imageStyle] : "Photorealistic";
+  const ai = apiKey ? createAI(apiKey) : defaultAI;
+  // Use custom style prompt if provided and style is custom, otherwise use preset label
+  const styleLabel = imageStyle === "custom" && customStylePrompt 
+    ? customStylePrompt 
+    : (imageStyle ? IMAGE_STYLE_LABELS[imageStyle] : "Photorealistic");
   const nationalityLabel = characterNationality ? NATIONALITY_LABELS[characterNationality] : "Korean (한국인)";
   const nationalityDetails = characterNationality ? NATIONALITY_DETAILS[characterNationality] : NATIONALITY_DETAILS["korean"];
   
@@ -134,9 +151,15 @@ export async function generateSceneImagePrompt(
   script: string,
   characters: Character[],
   imageStyle?: ImageStyle,
-  characterNationality?: CharacterNationality
+  characterNationality?: CharacterNationality,
+  customStylePrompt?: string,
+  apiKey?: string
 ): Promise<{ prompt: string; characterIds: string[] }> {
-  const styleLabel = imageStyle ? IMAGE_STYLE_LABELS[imageStyle] : "Photorealistic";
+  const ai = apiKey ? createAI(apiKey) : defaultAI;
+  // Use custom style prompt if provided and style is custom, otherwise use preset label
+  const styleLabel = imageStyle === "custom" && customStylePrompt 
+    ? customStylePrompt 
+    : (imageStyle ? IMAGE_STYLE_LABELS[imageStyle] : "Photorealistic");
   const nationalityLabel = characterNationality ? NATIONALITY_LABELS[characterNationality] : "Korean (한국인)";
   const nationalityDetails = characterNationality ? NATIONALITY_DETAILS[characterNationality] : NATIONALITY_DETAILS["korean"];
   const characterDescriptions = characters
@@ -251,8 +274,10 @@ export interface SceneSegment {
 
 export async function splitScriptIntoScenes(
   script: string,
-  characterNames: string[]
+  characterNames: string[],
+  apiKey?: string
 ): Promise<SceneSegment[]> {
+  const ai = apiKey ? createAI(apiKey) : defaultAI;
   const systemPrompt = `You are an expert script analyzer specializing in dividing scripts into distinct scenes.
 
 Your task is to divide the given script into natural scenes based on the content structure. Each scene should:
@@ -337,8 +362,10 @@ type ContentPart = ImagePart | TextPart;
 export async function generateImage(
   prompt: string, 
   aspectRatio: AspectRatio = "1:1",
-  characterReferences?: CharacterReference[]
+  characterReferences?: CharacterReference[],
+  apiKey?: string
 ): Promise<string> {
+  const ai = apiKey ? createAI(apiKey) : defaultAI;
   try {
     const contentParts: ContentPart[] = [];
     
@@ -432,8 +459,10 @@ IMPORTANT: Use the provided character reference images to maintain visual consis
 export async function editImage(
   sourceImageUrl: string,
   editInstruction: string,
-  aspectRatio: AspectRatio = "1:1"
+  aspectRatio: AspectRatio = "1:1",
+  apiKey?: string
 ): Promise<string> {
+  const ai = apiKey ? createAI(apiKey) : defaultAI;
   try {
     const imagePath = sourceImageUrl.startsWith("/uploads/") 
       ? path.join(process.cwd(), sourceImageUrl)

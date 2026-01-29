@@ -134,7 +134,9 @@ export async function registerRoutes(
       const extractedCharacters = await analyzeScriptAndExtractCharacters(
         parsed.data.script,
         parsed.data.imageStyle,
-        parsed.data.characterNationality
+        parsed.data.characterNationality,
+        parsed.data.customStylePrompt,
+        parsed.data.apiKey
       );
       
       const characters: Character[] = extractedCharacters.map((char) => ({
@@ -164,7 +166,7 @@ export async function registerRoutes(
       const aspectRatio = (parsed.data.aspectRatio || "1:1") as AspectRatio;
       const characterReferences = parsed.data.characterReferences;
       
-      const imageUrl = await generateImage(parsed.data.prompt, aspectRatio, characterReferences);
+      const imageUrl = await generateImage(parsed.data.prompt, aspectRatio, characterReferences, parsed.data.apiKey);
 
       res.json({ 
         imageUrl,
@@ -188,7 +190,9 @@ export async function registerRoutes(
         parsed.data.script, 
         parsed.data.characters,
         parsed.data.imageStyle,
-        parsed.data.characterNationality
+        parsed.data.characterNationality,
+        parsed.data.customStylePrompt,
+        parsed.data.apiKey
       );
 
       res.json(result);
@@ -205,7 +209,7 @@ export async function registerRoutes(
         return res.status(400).json({ error: parsed.error.message });
       }
 
-      const scenes = await splitScriptIntoScenes(parsed.data.script, parsed.data.characterNames);
+      const scenes = await splitScriptIntoScenes(parsed.data.script, parsed.data.characterNames, parsed.data.apiKey);
 
       res.json(scenes);
     } catch (error) {
@@ -225,7 +229,8 @@ export async function registerRoutes(
       const newImageUrl = await editImage(
         parsed.data.sourceImageUrl, 
         parsed.data.editInstruction,
-        aspectRatio
+        aspectRatio,
+        parsed.data.apiKey
       );
 
       res.json({ 

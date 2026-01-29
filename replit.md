@@ -88,8 +88,9 @@ Preferred communication style: Simple, everyday language.
 **Google Gemini AI** (`@google/genai`):
 - Primary AI service for script analysis
 - Character extraction with detailed descriptions
-- Image generation capabilities
-- Configured via `GEMINI_API_KEY` environment variable
+- Image generation capabilities (Google Imagen 3)
+- API key provided by user via the settings panel input field
+- Dynamic GoogleGenAI instance creation per request (createAI function)
 
 **Neon Database** (`@neondatabase/serverless`):
 - Serverless PostgreSQL database (configured but not actively used)

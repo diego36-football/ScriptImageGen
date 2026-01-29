@@ -31,12 +31,15 @@ export const imageStyleSchema = z.enum([
   "anime",
   "illustration",
   "oil-painting",
-  "stickman"
+  "stickman",
+  "custom"
 ]);
 export type ImageStyle = z.infer<typeof imageStyleSchema>;
 
 export const characterNationalitySchema = z.enum([
   "korean",
+  "japanese",
+  "chinese",
   "western",
   "asian",
   "black",
@@ -95,6 +98,8 @@ export const analyzeScriptRequestSchema = z.object({
   script: z.string().min(1, "스크립트를 입력해주세요"),
   imageStyle: imageStyleSchema.optional(),
   characterNationality: characterNationalitySchema.optional(),
+  customStylePrompt: z.string().optional(),
+  apiKey: z.string().optional(),
 });
 export type AnalyzeScriptRequest = z.infer<typeof analyzeScriptRequestSchema>;
 
@@ -112,6 +117,8 @@ export const generateImageRequestSchema = z.object({
   sceneId: z.string().optional(),
   characterReferences: z.array(characterReferenceSchema).optional(),
   imageStyle: imageStyleSchema.optional(),
+  customStylePrompt: z.string().optional(),
+  apiKey: z.string().optional(),
 });
 export type GenerateImageRequest = z.infer<typeof generateImageRequestSchema>;
 
@@ -120,12 +127,15 @@ export const generateScenePromptRequestSchema = z.object({
   characters: z.array(characterSchema),
   imageStyle: imageStyleSchema.optional(),
   characterNationality: characterNationalitySchema.optional(),
+  customStylePrompt: z.string().optional(),
+  apiKey: z.string().optional(),
 });
 export type GenerateScenePromptRequest = z.infer<typeof generateScenePromptRequestSchema>;
 
 export const splitScriptRequestSchema = z.object({
   script: z.string().min(1, "스크립트를 입력해주세요"),
   characterNames: z.array(z.string()),
+  apiKey: z.string().optional(),
 });
 export type SplitScriptRequest = z.infer<typeof splitScriptRequestSchema>;
 
@@ -142,6 +152,7 @@ export const editImageRequestSchema = z.object({
   aspectRatio: aspectRatioSchema.optional().default("1:1"),
   characterId: z.string().optional(),
   sceneId: z.string().optional(),
+  apiKey: z.string().optional(),
 });
 export type EditImageRequest = z.infer<typeof editImageRequestSchema>;
 
