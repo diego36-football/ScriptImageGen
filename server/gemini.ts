@@ -3,13 +3,7 @@ import * as fs from "fs";
 import * as path from "path";
 import type { Character, CharacterReference, ImageStyle, CharacterNationality } from "@shared/schema";
 
-// Create a new AI instance with the provided API key
-function createAI(apiKey: string) {
-  return new GoogleGenAI({ apiKey });
-}
-
-// Default fallback for backward compatibility
-const defaultAI = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY || "" });
+const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY || "" });
 
 const IMAGE_STYLE_LABELS: Record<ImageStyle, string> = {
   "photorealistic": "Photorealistic",
@@ -21,14 +15,10 @@ const IMAGE_STYLE_LABELS: Record<ImageStyle, string> = {
   "illustration": "Digital illustration style",
   "oil-painting": "Classical oil painting style",
   "stickman": "Hand-drawn cartoon illustration, simple stick-figure characters, colored pencil sketch texture, simple bold line art, muted pastel color palette, minimal shading",
-  "custom": "", // Will be replaced with custom prompt
 };
 
 const NATIONALITY_LABELS: Record<CharacterNationality, string> = {
-  "none": "",
   "korean": "Korean (한국인)",
-  "japanese": "Japanese (일본인)",
-  "chinese": "Chinese (중국인)",
   "western": "Western/Caucasian (서양인)",
   "asian": "East Asian (동양인)",
   "black": "African/Black (흑인)",
@@ -36,10 +26,7 @@ const NATIONALITY_LABELS: Record<CharacterNationality, string> = {
 };
 
 const NATIONALITY_DETAILS: Record<CharacterNationality, string> = {
-  "none": "",
   "korean": "Korean person with typical Korean facial features, Korean skin tone, and Korean physical characteristics. The character MUST look distinctly Korean, not Western or other Asian ethnicities.",
-  "japanese": "Japanese person with typical Japanese facial features, Japanese skin tone, and Japanese physical characteristics. The character MUST look distinctly Japanese.",
-  "chinese": "Chinese person with typical Chinese facial features, Chinese skin tone, and Chinese physical characteristics. The character MUST look distinctly Chinese.",
   "western": "Western/Caucasian person with typical Western European or American facial features and physical characteristics.",
   "asian": "East Asian person (Chinese, Japanese, or Korean features) with typical East Asian facial features and physical characteristics.",
   "black": "African or African-American person with typical African facial features, darker skin tone, and African physical characteristics.",
@@ -56,15 +43,9 @@ export interface ExtractedCharacter {
 export async function analyzeScriptAndExtractCharacters(
   script: string,
   imageStyle?: ImageStyle,
-  characterNationality?: CharacterNationality,
-  customStylePrompt?: string,
-  apiKey?: string
+  characterNationality?: CharacterNationality
 ): Promise<ExtractedCharacter[]> {
-  const ai = apiKey ? createAI(apiKey) : defaultAI;
-  // Use custom style prompt if provided and style is custom, otherwise use preset label
-  const styleLabel = imageStyle === "custom" && customStylePrompt 
-    ? customStylePrompt 
-    : (imageStyle ? IMAGE_STYLE_LABELS[imageStyle] : "Photorealistic");
+  const styleLabel = imageStyle ? IMAGE_STYLE_LABELS[imageStyle] : "Photorealistic";
   const nationalityLabel = characterNationality ? NATIONALITY_LABELS[characterNationality] : "Korean (한국인)";
   const nationalityDetails = characterNationality ? NATIONALITY_DETAILS[characterNationality] : NATIONALITY_DETAILS["korean"];
   
@@ -153,85 +134,69 @@ export async function generateSceneImagePrompt(
   script: string,
   characters: Character[],
   imageStyle?: ImageStyle,
-  characterNationality?: CharacterNationality,
-  customStylePrompt?: string,
-  apiKey?: string
+  characterNationality?: CharacterNationality
 ): Promise<{ prompt: string; characterIds: string[] }> {
-  const ai = apiKey ? createAI(apiKey) : defaultAI;
-  // Use custom style prompt if provided and style is custom, otherwise use preset label
-  const styleLabel = imageStyle === "custom" && customStylePrompt 
-    ? customStylePrompt 
-    : (imageStyle ? IMAGE_STYLE_LABELS[imageStyle] : "Photorealistic");
-  
-  // Check if we have characters - if not, skip character-related instructions
-  const hasCharacters = characters && characters.length > 0;
-  
+  const styleLabel = imageStyle ? IMAGE_STYLE_LABELS[imageStyle] : "Photorealistic";
   const nationalityLabel = characterNationality ? NATIONALITY_LABELS[characterNationality] : "Korean (한국인)";
   const nationalityDetails = characterNationality ? NATIONALITY_DETAILS[characterNationality] : NATIONALITY_DETAILS["korean"];
-  const characterDescriptions = hasCharacters
-    ? characters.map((c) => `- ${c.name}: ${c.appearance}`).join("\n")
-    : "";
+  const characterDescriptions = characters
+    .map((c) => `- ${c.name}: ${c.appearance}`)
+    .join("\n");
 
-  // Build character-related instructions only if we have characters
-  const characterInstructions = hasCharacters ? `
+  const systemPrompt = `You are an expert at creating high-quality image generation prompts for scenes using a structured 5-step formula.
+
 CRITICAL ETHNICITY REQUIREMENT:
 All characters in the scene MUST be ${nationalityLabel} ethnicity. ${nationalityDetails}
 This is a strict requirement - maintain the specified ethnicity in all scene descriptions.
 
 Available characters:
 ${characterDescriptions}
-` : `
-NOTE: No specific characters have been defined. The style prompt already contains character styling information.
-Focus on creating the scene based on the script content without adding new character descriptions.
-`;
 
-  const systemPrompt = `You are an expert at creating high-quality image generation prompts for scenes.
-${characterInstructions}
 MANDATORY 5-STEP PROMPT FORMULA:
-Your prompt MUST follow this EXACT structure in this EXACT order, with each section flowing into the next as a single coherent sentence:
+Your response MUST follow this exact structure in order:
 
-[Common Style] + [Camera Shot] + [Visual Metaphorical Scene Description] + [Specific Textures & Environmental Details] + [Contextual Lighting]
+1. SUBJECT + DETAILS (주체 + 세부사항):
+   - MUST specify "${nationalityLabel}" ethnicity for all characters
+   - Main subject/characters with specific details
+   - Age, era/year setting, specific clothing descriptions
+   - Physical actions and expressions with ethnic-specific features
+   - Example: "A 35-year-old ${nationalityLabel} businessman in a tailored navy suit"
 
-1. COMMON STYLE (공통 스타일) - FIRST:
-   - Start with: "${styleLabel}"
-   - This sets the overall artistic direction
-
-2. CAMERA SHOT (카메라 샷) - SECOND:
-   - Shot type: wide shot, medium shot, close-up, extreme close-up
-   - Camera angle: eye-level, low angle, high angle, bird's eye view
-   - Example: "Medium shot, eye-level angle"
-
-3. VISUAL METAPHORICAL SCENE DESCRIPTION (시각적 장면 묘사) - THIRD:
-   - Main subject with specific details based on the script content
-   ${hasCharacters ? `- MUST specify "${nationalityLabel}" ethnicity for all characters
-   - Age, clothing, physical actions and expressions
-   - Use exact character appearances from the provided list
-   - Example: "A 35-year-old ${nationalityLabel} businessman in a tailored navy suit, standing confidently"` : `- Describe the scene subjects as implied by the style prompt
-   - Do NOT add new character names or descriptions
-   - Focus on actions, emotions, and the scene context from the script`}
-
-4. SPECIFIC TEXTURES & ENVIRONMENTAL DETAILS (텍스처 및 환경 디테일) - FOURTH:
+2. ENVIRONMENT (환경):
    - Setting with AT LEAST 3 specific background objects
-   - Describe materials, textures, spatial relationships
-   - Example: "wooden desk with leather inlay, stacked manila folders, brass desk lamp, venetian blinds"
+   - Describe spatial relationships and distances
+   - Include textures and materials
+   - Example: "Inside a cramped office with wooden desk, rotary phone, stacked files, and venetian blinds"
 
-5. CONTEXTUAL LIGHTING (맥락적 조명) - FIFTH/LAST:
+3. LIGHTING (조명):
    - Specific light source and direction
    - Color temperature and quality
-   - Shadows and mood
-   - Example: "warm tungsten light casting long shadows, golden hour sunlight filtering through window"
+   - Shadows and highlights
+   - Example: "Warm tungsten light from desk lamp casting long shadows, golden hour sunlight through window"
 
-OUTPUT FORMAT:
-- Single flowing prompt combining all 5 elements
-- Total length: 50-100 words
-- MUST start with "${styleLabel}"
-- Write entirely in English
-- Do NOT repeat the style at the end
+4. CAMERA/COMPOSITION (카메라/구도):
+   - Shot type (wide, medium, close-up)
+   - Camera angle and perspective
+   - Depth of field and focus point
+   - Example: "Medium shot, eye-level angle, shallow depth of field with subject in sharp focus"
+
+5. STYLE/MOOD (스타일/분위기):
+   - Overall artistic direction
+   - MUST include "${styleLabel}" as the art style
+   - Emotional atmosphere
+   - Example: "${styleLabel}, cinematic tension, muted color palette, film noir aesthetic"
+
+OUTPUT REQUIREMENTS:
+- Total prompt length: 50-100 words
+- MUST include "${styleLabel}" in the Style section
+- MUST explicitly mention "${nationalityLabel}" ethnicity for characters
+- Use exact character appearances from the provided list
+- Write in English
 
 Respond with JSON:
-{"prompt": "complete structured prompt following the 5-step formula", "characterNames": [${hasCharacters ? '"names of characters appearing in this scene"' : ''}]}
+{"prompt": "complete 5-step structured prompt", "characterNames": ["names of characters appearing in this scene"]}
 
-IMPORTANT: The prompt must flow naturally as one sentence, starting with the style and ending with lighting. Do not repeat elements.${!hasCharacters ? ' Since no characters are defined, return an empty characterNames array.' : ''}`;
+IMPORTANT: Characters must match their exact appearance descriptions and be ${nationalityLabel} ethnicity.`;
 
   try {
     const response = await ai.models.generateContent({
@@ -269,7 +234,6 @@ IMPORTANT: The prompt must flow naturally as one sentence, starting with the sty
           });
         })
         .map((c) => c.id);
-      
       return { prompt: result.prompt, characterIds };
     }
     throw new Error("Empty response from model");
@@ -287,19 +251,11 @@ export interface SceneSegment {
 
 export async function splitScriptIntoScenes(
   script: string,
-  characterNames: string[],
-  desiredSceneCount?: number,
-  apiKey?: string
+  characterNames: string[]
 ): Promise<SceneSegment[]> {
-  const ai = apiKey ? createAI(apiKey) : defaultAI;
-  
-  const sceneCountInstruction = desiredSceneCount && desiredSceneCount > 0
-    ? `IMPORTANT: You MUST divide the script into EXACTLY ${desiredSceneCount} scenes. Distribute the content evenly across all ${desiredSceneCount} scenes.`
-    : `Divide the script based on NATURAL paragraph breaks, scene changes, or narrative beats. Let the content determine the scene count. Typically scripts may have anywhere from 3 to 30+ scenes depending on length and complexity.`;
-  
   const systemPrompt = `You are an expert script analyzer specializing in dividing scripts into distinct scenes.
 
-Your task is to divide the given script into scenes. Each scene should:
+Your task is to divide the given script into natural scenes based on the content structure. Each scene should:
 1. Capture a distinct moment, action, or beat in the story
 2. Be self-contained enough to generate a meaningful image
 3. Include relevant character names from the provided list
@@ -307,9 +263,10 @@ Your task is to divide the given script into scenes. Each scene should:
 
 Available characters: ${characterNames.join(", ")}
 
-${sceneCountInstruction}
-
-GUIDELINES:
+IMPORTANT GUIDELINES:
+- Divide the script based on NATURAL paragraph breaks, scene changes, or narrative beats
+- Do NOT force a specific number of scenes - let the content determine the scene count
+- Typically scripts may have anywhere from 3 to 30+ scenes depending on length and complexity
 - Each scene should be a meaningful segment that can be visualized
 - Include character names that appear or are referenced in each scene
 - Preserve the original Korean text, do not translate
@@ -380,10 +337,8 @@ type ContentPart = ImagePart | TextPart;
 export async function generateImage(
   prompt: string, 
   aspectRatio: AspectRatio = "1:1",
-  characterReferences?: CharacterReference[],
-  apiKey?: string
+  characterReferences?: CharacterReference[]
 ): Promise<string> {
-  const ai = apiKey ? createAI(apiKey) : defaultAI;
   try {
     const contentParts: ContentPart[] = [];
     
@@ -477,10 +432,8 @@ IMPORTANT: Use the provided character reference images to maintain visual consis
 export async function editImage(
   sourceImageUrl: string,
   editInstruction: string,
-  aspectRatio: AspectRatio = "1:1",
-  apiKey?: string
+  aspectRatio: AspectRatio = "1:1"
 ): Promise<string> {
-  const ai = apiKey ? createAI(apiKey) : defaultAI;
   try {
     const imagePath = sourceImageUrl.startsWith("/uploads/") 
       ? path.join(process.cwd(), sourceImageUrl)
@@ -550,60 +503,5 @@ Important: Maintain the same art style, character features, and quality as the o
   } catch (error) {
     console.error("Failed to edit image:", error);
     throw new Error(`이미지 수정 실패: ${error}`);
-  }
-}
-
-// Google TTS function
-export async function generateTTS(
-  text: string,
-  apiKey: string,
-  voiceName: string = "ko-KR-Standard-A"
-): Promise<string> {
-  try {
-    const response = await fetch(
-      `https://texttospeech.googleapis.com/v1/text:synthesize?key=${apiKey}`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          input: { text },
-          voice: {
-            languageCode: "ko-KR",
-            name: voiceName,
-          },
-          audioConfig: {
-            audioEncoding: "MP3",
-            speakingRate: 1.0,
-            pitch: 0,
-          },
-        }),
-      }
-    );
-
-    if (!response.ok) {
-      const error = await response.json();
-      throw new Error(error.error?.message || "TTS 생성 실패");
-    }
-
-    const data = await response.json();
-    const audioContent = data.audioContent;
-
-    // Save the audio file
-    const fileName = `tts_${Date.now()}_${Math.random().toString(36).substr(2, 9)}.mp3`;
-    const uploadsDir = path.join(process.cwd(), "uploads");
-    
-    if (!fs.existsSync(uploadsDir)) {
-      fs.mkdirSync(uploadsDir, { recursive: true });
-    }
-    
-    const filePath = path.join(uploadsDir, fileName);
-    fs.writeFileSync(filePath, Buffer.from(audioContent, "base64"));
-    
-    return `/uploads/${fileName}`;
-  } catch (error) {
-    console.error("Failed to generate TTS:", error);
-    throw new Error(`TTS 생성 실패: ${error}`);
   }
 }

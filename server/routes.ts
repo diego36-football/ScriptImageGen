@@ -10,7 +10,6 @@ import {
   generateImage,
   editImage,
   splitScriptIntoScenes,
-  generateTTS,
   type AspectRatio
 } from "./gemini";
 import { 
@@ -19,7 +18,6 @@ import {
   generateScenePromptRequestSchema,
   splitScriptRequestSchema,
   editImageRequestSchema,
-  generateTTSRequestSchema,
   type Character 
 } from "@shared/schema";
 
@@ -136,9 +134,7 @@ export async function registerRoutes(
       const extractedCharacters = await analyzeScriptAndExtractCharacters(
         parsed.data.script,
         parsed.data.imageStyle,
-        parsed.data.characterNationality,
-        parsed.data.customStylePrompt,
-        parsed.data.apiKey
+        parsed.data.characterNationality
       );
       
       const characters: Character[] = extractedCharacters.map((char) => ({
@@ -165,10 +161,10 @@ export async function registerRoutes(
         return res.status(400).json({ error: parsed.error.message });
       }
 
-      const aspectRatio = (parsed.data.aspectRatio || "16:9") as AspectRatio;
+      const aspectRatio = (parsed.data.aspectRatio || "1:1") as AspectRatio;
       const characterReferences = parsed.data.characterReferences;
       
-      const imageUrl = await generateImage(parsed.data.prompt, aspectRatio, characterReferences, parsed.data.apiKey);
+      const imageUrl = await generateImage(parsed.data.prompt, aspectRatio, characterReferences);
 
       res.json({ 
         imageUrl,
@@ -192,9 +188,7 @@ export async function registerRoutes(
         parsed.data.script, 
         parsed.data.characters,
         parsed.data.imageStyle,
-        parsed.data.characterNationality,
-        parsed.data.customStylePrompt,
-        parsed.data.apiKey
+        parsed.data.characterNationality
       );
 
       res.json(result);
@@ -211,12 +205,7 @@ export async function registerRoutes(
         return res.status(400).json({ error: parsed.error.message });
       }
 
-      const scenes = await splitScriptIntoScenes(
-        parsed.data.script, 
-        parsed.data.characterNames, 
-        parsed.data.desiredSceneCount,
-        parsed.data.apiKey
-      );
+      const scenes = await splitScriptIntoScenes(parsed.data.script, parsed.data.characterNames);
 
       res.json(scenes);
     } catch (error) {
@@ -232,12 +221,11 @@ export async function registerRoutes(
         return res.status(400).json({ error: parsed.error.message });
       }
 
-      const aspectRatio = (parsed.data.aspectRatio || "16:9") as AspectRatio;
+      const aspectRatio = (parsed.data.aspectRatio || "1:1") as AspectRatio;
       const newImageUrl = await editImage(
         parsed.data.sourceImageUrl, 
         parsed.data.editInstruction,
-        aspectRatio,
-        parsed.data.apiKey
+        aspectRatio
       );
 
       res.json({ 
@@ -248,26 +236,6 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Image edit error:", error);
       res.status(500).json({ error: error instanceof Error ? error.message : "이미지 수정 실패" });
-    }
-  });
-
-  // TTS generation endpoint
-  app.post("/api/generate-tts", requireAuth, async (req, res) => {
-    try {
-      const parseResult = generateTTSRequestSchema.safeParse(req.body);
-      if (!parseResult.success) {
-        return res.status(400).json({ 
-          error: parseResult.error.errors.map(e => e.message).join(", ") 
-        });
-      }
-      
-      const { sceneId, text, apiKey, voiceName } = parseResult.data;
-
-      const audioUrl = await generateTTS(text, apiKey, voiceName);
-      res.json({ sceneId, audioUrl });
-    } catch (error) {
-      console.error("TTS generation error:", error);
-      res.status(500).json({ error: error instanceof Error ? error.message : "TTS 생성 실패" });
     }
   });
 

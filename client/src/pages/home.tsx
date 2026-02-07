@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { Button } from "@/components/ui/button";
@@ -50,19 +50,12 @@ import type {
 } from "@shared/schema";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Label } from "@/components/ui/label";
-import { Input } from "@/components/ui/input";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Key } from "lucide-react";
 import { 
   Ratio, 
   BookOpen, 
   Clock as ClockIcon, 
   Palette, 
-  Globe,
-  Scissors,
-  Combine,
-  Volume2,
-  Video 
+  Globe 
 } from "lucide-react";
 
 const COST_PER_IMAGE = 0.03;
@@ -260,8 +253,11 @@ function ClickableImage({
 }
 
 const ASPECT_RATIOS: { value: AspectRatio; label: string }[] = [
+  { value: "1:1", label: "1:1 (정사각형)" },
   { value: "16:9", label: "16:9 (와이드)" },
   { value: "9:16", label: "9:16 (세로)" },
+  { value: "4:3", label: "4:3 (표준)" },
+  { value: "3:4", label: "3:4 (세로 표준)" },
 ];
 
 function CharacterCard({ 
@@ -273,7 +269,6 @@ function CharacterCard({
   onDelete,
   isEditing,
   isUploading,
-  skipImageGeneration,
 }: {
   character: Character;
   onGenerateImage: () => void;
@@ -283,7 +278,6 @@ function CharacterCard({
   onDelete: () => void;
   isEditing?: boolean;
   isUploading?: boolean;
-  skipImageGeneration?: boolean;
 }) {
   const isCurrentlyGenerating = character.status === "generating";
   const [editPrompt, setEditPrompt] = useState(character.imagePrompt);
@@ -487,7 +481,7 @@ function CharacterCard({
                 variant="secondary"
                 className="flex-1"
                 onClick={onGenerateImage}
-                disabled={isCurrentlyGenerating || isEditing || skipImageGeneration}
+                disabled={isCurrentlyGenerating || isEditing}
                 data-testid={`button-regenerate-character-${character.id}`}
               >
                 <ImageIcon className="mr-2 h-4 w-4" />
@@ -591,7 +585,7 @@ function CharacterCard({
             <Button
               className="w-full"
               onClick={onGenerateImage}
-              disabled={isCurrentlyGenerating || isUploading || skipImageGeneration}
+              disabled={isCurrentlyGenerating || isUploading}
               data-testid={`button-generate-character-${character.id}`}
             >
               {isCurrentlyGenerating ? (
@@ -652,15 +646,7 @@ function ScenePanel({
   onEditImage,
   onCharacterChange,
   onDelete,
-  onSplit,
-  onMergeWithNext,
-  onGenerateTTS,
-  onGenerateVideo,
   isEditing,
-  isGeneratingTTS,
-  skipCharacterReference,
-  isLastScene,
-  hasTtsApiKey,
 }: {
   scene: Scene;
   characters: Character[];
@@ -671,15 +657,7 @@ function ScenePanel({
   onEditImage: (instruction: string) => void;
   onCharacterChange: (characterIds: string[]) => void;
   onDelete: () => void;
-  onSplit: (cursorPosition: number) => void;
-  onMergeWithNext: () => void;
-  onGenerateTTS: () => void;
-  onGenerateVideo: () => void;
   isEditing?: boolean;
-  isGeneratingTTS?: boolean;
-  skipCharacterReference?: boolean;
-  isLastScene?: boolean;
-  hasTtsApiKey?: boolean;
 }) {
   const isCurrentlyGenerating = scene.status === "generating";
   const sceneCharacters = characters.filter((c) => scene.characterIds.includes(c.id));
@@ -690,8 +668,6 @@ function ScenePanel({
   const [isCharacterPopoverOpen, setIsCharacterPopoverOpen] = useState(false);
   const [isEditImageDialogOpen, setIsEditImageDialogOpen] = useState(false);
   const [editImageInstruction, setEditImageInstruction] = useState("");
-  const [cursorPosition, setCursorPosition] = useState(0);
-  const scriptTextareaRef = useRef<HTMLTextAreaElement>(null);
 
   const handleAddCharacter = (characterId: string) => {
     onCharacterChange([...scene.characterIds, characterId]);
@@ -780,81 +756,54 @@ function ScenePanel({
             >
               <Minus className="h-4 w-4" />
             </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-7 w-7 text-muted-foreground"
-              onClick={() => {
-                const pos = scriptTextareaRef.current?.selectionStart ?? cursorPosition;
-                onSplit(pos);
-              }}
-              disabled={!scene.script || scene.script.trim().length < 20}
-              title="커서 위치에서 장면 분할"
-              data-testid={`button-split-scene-${scene.id}`}
-            >
-              <Scissors className="h-4 w-4" />
-            </Button>
-            {!isLastScene && (
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-7 w-7 text-muted-foreground"
-                onClick={onMergeWithNext}
-                title="다음 장면과 합치기"
-                data-testid={`button-merge-scene-${scene.id}`}
-              >
-                <Combine className="h-4 w-4" />
-              </Button>
-            )}
-            {!skipCharacterReference && (
-              <div className="flex items-center gap-1 ml-2">
-                <div className="flex -space-x-1">
-                  {sceneCharacters.map((char) => (
-                    <div
-                      key={char.id}
-                      className="relative group"
-                      title={`${char.name}${char.generatedImageUrl ? ' (참조 이미지 있음)' : ' (참조 이미지 없음)'}`}
+            <div className="flex items-center gap-1 ml-2">
+              <div className="flex -space-x-1">
+                {sceneCharacters.map((char) => (
+                  <div
+                    key={char.id}
+                    className="relative group"
+                    title={`${char.name}${char.generatedImageUrl ? ' (참조 이미지 있음)' : ' (참조 이미지 없음)'}`}
+                  >
+                    {char.generatedImageUrl ? (
+                      <img
+                        src={char.generatedImageUrl}
+                        alt={char.name}
+                        className="h-8 w-8 rounded-full border-2 border-background object-cover ring-2 ring-green-500"
+                        data-testid={`avatar-scene-character-${scene.id}-${char.id}`}
+                      />
+                    ) : (
+                      <div className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-background bg-muted ring-2 ring-orange-400">
+                        <User className="h-4 w-4 text-muted-foreground" />
+                      </div>
+                    )}
+                    <button
+                      onClick={() => handleRemoveCharacter(char.id)}
+                      className="absolute -top-1 -right-1 h-4 w-4 rounded-full bg-destructive text-destructive-foreground flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
+                      title={`${char.name} 제거`}
+                      data-testid={`button-remove-character-${scene.id}-${char.id}`}
                     >
-                      {char.generatedImageUrl ? (
-                        <img
-                          src={char.generatedImageUrl}
-                          alt={char.name}
-                          className="h-8 w-8 rounded-full border-2 border-background object-cover ring-2 ring-green-500"
-                          data-testid={`avatar-scene-character-${scene.id}-${char.id}`}
-                        />
-                      ) : (
-                        <div className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-background bg-muted ring-2 ring-orange-400">
-                          <User className="h-4 w-4 text-muted-foreground" />
-                        </div>
-                      )}
-                      <button
-                        onClick={() => handleRemoveCharacter(char.id)}
-                        className="absolute -top-1 -right-1 h-4 w-4 rounded-full bg-destructive text-destructive-foreground flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
-                        title={`${char.name} 제거`}
-                        data-testid={`button-remove-character-${scene.id}-${char.id}`}
-                      >
-                        <X className="h-3 w-3" />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-                {sceneCharacters.length > 0 && (
-                  <span className="ml-1 text-xs text-muted-foreground">
-                    {sceneCharacters.length}명
-                  </span>
-                )}
-                <Popover open={isCharacterPopoverOpen} onOpenChange={setIsCharacterPopoverOpen}>
-                  <PopoverTrigger asChild>
-                    <Button
-                      variant="outline"
-                      size="icon"
-                      className="h-8 w-8 rounded-full ml-1"
-                      disabled={availableCharacters.length === 0}
-                      data-testid={`button-add-character-${scene.id}`}
-                    >
-                      <Plus className="h-4 w-4" />
-                    </Button>
-                  </PopoverTrigger>
+                      <X className="h-3 w-3" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+              {sceneCharacters.length > 0 && (
+                <span className="ml-1 text-xs text-muted-foreground">
+                  {sceneCharacters.length}명
+                </span>
+              )}
+              <Popover open={isCharacterPopoverOpen} onOpenChange={setIsCharacterPopoverOpen}>
+                <PopoverTrigger asChild>
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    className="h-8 w-8 rounded-full ml-1"
+                    disabled={availableCharacters.length === 0}
+                    data-testid={`button-add-character-${scene.id}`}
+                  >
+                    <Plus className="h-4 w-4" />
+                  </Button>
+                </PopoverTrigger>
                 <PopoverContent className="w-64 p-2" align="start">
                   <div className="space-y-1">
                     <p className="text-sm font-medium mb-2">등장인물 추가</p>
@@ -892,8 +841,7 @@ function ScenePanel({
                   </div>
                 </PopoverContent>
               </Popover>
-              </div>
-            )}
+            </div>
           </div>
           {getStatusBadge()}
         </div>
@@ -905,14 +853,10 @@ function ScenePanel({
             <div>
               <label className="mb-2 block text-sm font-medium">스크립트</label>
               <Textarea
-                ref={scriptTextareaRef}
                 placeholder="이 장면의 스크립트를 입력하세요..."
                 className="min-h-[120px] resize-none font-mono text-sm"
                 value={scene.script}
                 onChange={(e) => onScriptChange(e.target.value)}
-                onSelect={(e) => setCursorPosition((e.target as HTMLTextAreaElement).selectionStart)}
-                onClick={(e) => setCursorPosition((e.target as HTMLTextAreaElement).selectionStart)}
-                onKeyUp={(e) => setCursorPosition((e.target as HTMLTextAreaElement).selectionStart)}
                 data-testid={`textarea-scene-script-${scene.id}`}
               />
               <div className="mt-1 flex items-center justify-between gap-2">
@@ -1007,7 +951,7 @@ function ScenePanel({
                         </Badge>
                       ))}
                     </div>
-                    {!skipCharacterReference && missingCharacterImages.length > 0 && (
+                    {missingCharacterImages.length > 0 && (
                       <Alert variant="destructive" className="py-2">
                         <AlertTriangle className="h-4 w-4" />
                         <AlertDescription className="text-xs">
@@ -1157,55 +1101,6 @@ function ScenePanel({
                   )}
                 </Button>
               )}
-              
-              {/* TTS and Video buttons */}
-              <div className="flex gap-2 mt-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="flex-1"
-                  onClick={onGenerateTTS}
-                  disabled={!scene.script.trim() || isGeneratingTTS || !hasTtsApiKey}
-                  title={hasTtsApiKey ? "스크립트를 음성으로 변환" : "TTS API 키를 입력하세요"}
-                  data-testid={`button-generate-tts-${scene.id}`}
-                >
-                  {isGeneratingTTS ? (
-                    <>
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                      생성중...
-                    </>
-                  ) : (
-                    <>
-                      <Volume2 className="mr-2 h-4 w-4" />
-                      음성 생성
-                    </>
-                  )}
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="flex-1"
-                  onClick={onGenerateVideo}
-                  disabled={!scene.generatedImageUrl}
-                  title="이미지를 영상으로 변환"
-                  data-testid={`button-generate-video-${scene.id}`}
-                >
-                  <Video className="mr-2 h-4 w-4" />
-                  영상 생성
-                </Button>
-              </div>
-              
-              {/* Audio player */}
-              {scene.generatedAudioUrl && (
-                <div className="mt-2">
-                  <audio 
-                    controls 
-                    className="w-full h-8"
-                    src={scene.generatedAudioUrl}
-                    data-testid={`audio-scene-${scene.id}`}
-                  />
-                </div>
-              )}
             </div>
           </div>
         </div>
@@ -1299,14 +1194,10 @@ const IMAGE_STYLES: { value: ImageStyle; label: string }[] = [
   { value: "illustration", label: "일러스트" },
   { value: "oil-painting", label: "유화" },
   { value: "stickman", label: "Stick Man" },
-  { value: "custom", label: "커스텀" },
 ];
 
 const CHARACTER_NATIONALITIES: { value: CharacterNationality; label: string }[] = [
-  { value: "none", label: "해당없음" },
   { value: "korean", label: "한국인" },
-  { value: "japanese", label: "일본인" },
-  { value: "chinese", label: "중국인" },
   { value: "western", label: "서양인" },
   { value: "asian", label: "동양인" },
   { value: "black", label: "흑인" },
@@ -1316,6 +1207,7 @@ const CHARACTER_NATIONALITIES: { value: CharacterNationality; label: string }[] 
 const VIDEO_ASPECT_RATIOS: { value: AspectRatio; label: string }[] = [
   { value: "16:9", label: "16:9 (가로)" },
   { value: "9:16", label: "9:16 (세로)" },
+  { value: "1:1", label: "1:1 (정사각형)" },
 ];
 
 interface SettingButtonGroupProps<T extends string> {
@@ -1358,46 +1250,12 @@ function SettingButtonGroup<T extends string>({
   );
 }
 
-const TTS_VOICES: { value: string; label: string }[] = [
-  { value: "ko-KR-Wavenet-A", label: "여성 A (Wavenet)" },
-  { value: "ko-KR-Wavenet-B", label: "여성 B (Wavenet)" },
-  { value: "ko-KR-Wavenet-C", label: "남성 A (Wavenet)" },
-  { value: "ko-KR-Wavenet-D", label: "남성 B (Wavenet)" },
-  { value: "ko-KR-Neural2-A", label: "여성 A (Neural2)" },
-  { value: "ko-KR-Neural2-B", label: "여성 B (Neural2)" },
-  { value: "ko-KR-Neural2-C", label: "남성 A (Neural2)" },
-  { value: "ko-KR-Standard-A", label: "여성 A (Standard)" },
-  { value: "ko-KR-Standard-B", label: "여성 B (Standard)" },
-  { value: "ko-KR-Standard-C", label: "남성 A (Standard)" },
-  { value: "ko-KR-Standard-D", label: "남성 B (Standard)" },
-];
-
 function ProjectSettingsPanel({
   settings,
   onSettingsChange,
-  customStylePrompt,
-  onCustomStylePromptChange,
-  geminiApiKey,
-  onGeminiApiKeyChange,
-  ttsApiKey,
-  onTtsApiKeyChange,
-  ttsVoice,
-  onTtsVoiceChange,
-  skipCharacterGeneration,
-  onSkipCharacterGenerationChange,
 }: {
   settings: ProjectSettings;
   onSettingsChange: (settings: Partial<ProjectSettings>) => void;
-  customStylePrompt: string;
-  onCustomStylePromptChange: (prompt: string) => void;
-  geminiApiKey: string;
-  onGeminiApiKeyChange: (key: string) => void;
-  ttsApiKey: string;
-  onTtsApiKeyChange: (key: string) => void;
-  ttsVoice: string;
-  onTtsVoiceChange: (voice: string) => void;
-  skipCharacterGeneration: boolean;
-  onSkipCharacterGenerationChange: (skip: boolean) => void;
 }) {
   return (
     <Card className="mb-6" data-testid="card-project-settings">
@@ -1447,22 +1305,6 @@ function ProjectSettingsPanel({
           testIdPrefix="btn-style"
         />
         
-        {settings.imageStyle === "custom" && (
-          <div className="space-y-2 pl-6 border-l-2 border-primary/30">
-            <Label className="text-sm font-medium">공통 스타일 프롬프트</Label>
-            <p className="text-xs text-muted-foreground">
-              모든 이미지 생성 시 적용될 스타일 프롬프트를 입력하세요
-            </p>
-            <Textarea
-              value={customStylePrompt}
-              onChange={(e) => onCustomStylePromptChange(e.target.value)}
-              placeholder="예: Watercolor painting style with soft pastel colors, dreamy atmosphere, artistic brush strokes"
-              className="min-h-[80px]"
-              data-testid="textarea-custom-style-prompt"
-            />
-          </div>
-        )}
-        
         <SettingButtonGroup
           label="등장인물 국적"
           icon={<Globe className="h-4 w-4" />}
@@ -1471,79 +1313,6 @@ function ProjectSettingsPanel({
           onChange={(value) => onSettingsChange({ characterNationality: value })}
           testIdPrefix="btn-nationality"
         />
-        
-        <div className="border-t pt-6 space-y-4">
-          <div className="space-y-2">
-            <Label className="flex items-center gap-2 text-sm font-medium">
-              <Key className="h-4 w-4" />
-              Gemini API 키
-            </Label>
-            <Input
-              type="password"
-              value={geminiApiKey}
-              onChange={(e) => onGeminiApiKeyChange(e.target.value)}
-              placeholder="Google AI Studio에서 발급받은 API 키를 입력하세요"
-              data-testid="input-gemini-api-key"
-            />
-            <p className="text-xs text-muted-foreground">
-              이미지 생성을 위해 Gemini API 키가 필요합니다
-            </p>
-          </div>
-
-          <div className="space-y-2">
-            <Label className="flex items-center gap-2 text-sm font-medium">
-              <Key className="h-4 w-4" />
-              Google TTS API 키
-            </Label>
-            <Input
-              type="password"
-              value={ttsApiKey}
-              onChange={(e) => onTtsApiKeyChange(e.target.value)}
-              placeholder="Google Cloud TTS API 키를 입력하세요"
-              data-testid="input-tts-api-key"
-            />
-            <p className="text-xs text-muted-foreground">
-              음성 생성을 위해 Google Cloud TTS API 키가 필요합니다
-            </p>
-          </div>
-
-          <div className="space-y-2">
-            <Label className="flex items-center gap-2 text-sm font-medium">
-              <Volume2 className="h-4 w-4" />
-              TTS 음성 선택
-            </Label>
-            <Select value={ttsVoice} onValueChange={onTtsVoiceChange}>
-              <SelectTrigger data-testid="select-tts-voice">
-                <SelectValue placeholder="음성 선택" />
-              </SelectTrigger>
-              <SelectContent>
-                {TTS_VOICES.map((voice) => (
-                  <SelectItem key={voice.value} value={voice.value}>
-                    {voice.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <p className="text-xs text-muted-foreground">
-              Wavenet: 가장 자연스러운 음성 / Neural2: 고품질 음성 / Standard: 기본 음성
-            </p>
-          </div>
-          
-          <div className="flex items-center space-x-2">
-            <Checkbox
-              id="skip-character-generation"
-              checked={skipCharacterGeneration}
-              onCheckedChange={(checked) => onSkipCharacterGenerationChange(checked as boolean)}
-              data-testid="checkbox-skip-character-generation"
-            />
-            <Label 
-              htmlFor="skip-character-generation" 
-              className="text-sm font-normal cursor-pointer"
-            >
-              캐릭터 이미지 생성 건너뛰기
-            </Label>
-          </div>
-        </div>
       </CardContent>
     </Card>
   );
@@ -1562,7 +1331,7 @@ export default function Home() {
     imageStyle: "photorealistic",
     characterNationality: "korean",
   });
-  const [globalCharacterAspectRatio, setGlobalCharacterAspectRatio] = useState<AspectRatio>("16:9");
+  const [globalCharacterAspectRatio, setGlobalCharacterAspectRatio] = useState<AspectRatio>("1:1");
   const [globalSceneAspectRatio, setGlobalSceneAspectRatio] = useState<AspectRatio>("16:9");
   const [scenes, setScenes] = useState<Scene[]>([]);
   const [isAddCharacterDialogOpen, setIsAddCharacterDialogOpen] = useState(false);
@@ -1572,12 +1341,6 @@ export default function Home() {
   const [newCharacterPrompt, setNewCharacterPrompt] = useState("");
   const [isBatchGenerating, setIsBatchGenerating] = useState(false);
   const [batchProgress, setBatchProgress] = useState({ current: 0, total: 0, phase: "" as "prompt" | "image" | "" });
-  const [customStylePrompt, setCustomStylePrompt] = useState("");
-  const [geminiApiKey, setGeminiApiKey] = useState("");
-  const [ttsApiKey, setTtsApiKey] = useState("");
-  const [ttsVoice, setTtsVoice] = useState("ko-KR-Wavenet-A");
-  const [skipCharacterGeneration, setSkipCharacterGeneration] = useState(false);
-  const [desiredSceneCount, setDesiredSceneCount] = useState<number | undefined>(undefined);
 
   const handleSettingsChange = (newSettings: Partial<ProjectSettings>) => {
     setProjectSettings((prev) => ({ ...prev, ...newSettings }));
@@ -1587,8 +1350,8 @@ export default function Home() {
   };
 
   const splitScriptMutation = useMutation({
-    mutationFn: async ({ script, characterNames, characterData, apiKey, desiredSceneCount }: { script: string; characterNames: string[]; characterData: Character[]; apiKey: string; desiredSceneCount?: number }) => {
-      const response = await apiRequest("POST", "/api/split-script", { script, characterNames, desiredSceneCount, apiKey });
+    mutationFn: async ({ script, characterNames, characterData }: { script: string; characterNames: string[]; characterData: Character[] }) => {
+      const response = await apiRequest("POST", "/api/split-script", { script, characterNames });
       const sceneSegments = await response.json();
       return { sceneSegments, characterData };
     },
@@ -1630,19 +1393,15 @@ export default function Home() {
   });
 
   const analyzeScriptMutation = useMutation({
-    mutationFn: async ({ script, imageStyle, characterNationality, customStylePrompt, apiKey }: { 
+    mutationFn: async ({ script, imageStyle, characterNationality }: { 
       script: string; 
       imageStyle: ImageStyle; 
       characterNationality: CharacterNationality;
-      customStylePrompt?: string;
-      apiKey: string;
     }) => {
       const response = await apiRequest("POST", "/api/analyze-script", { 
         script, 
         imageStyle, 
-        characterNationality,
-        customStylePrompt: imageStyle === "custom" ? customStylePrompt : undefined,
-        apiKey,
+        characterNationality 
       });
       return response.json();
     },
@@ -1656,8 +1415,6 @@ export default function Home() {
         script: mainScript,
         characterNames: data.map((c) => c.name),
         characterData: data,
-        apiKey: geminiApiKey,
-        desiredSceneCount,
       });
     },
     onError: (error: Error) => {
@@ -1710,12 +1467,11 @@ export default function Home() {
   });
 
   const generateCharacterImageMutation = useMutation({
-    mutationFn: async ({ characterId, prompt, aspectRatio, apiKey }: { characterId: string; prompt: string; aspectRatio: AspectRatio; apiKey: string }) => {
+    mutationFn: async ({ characterId, prompt, aspectRatio }: { characterId: string; prompt: string; aspectRatio: AspectRatio }) => {
       const response = await apiRequest("POST", "/api/generate-image", { 
         prompt, 
         characterId,
         aspectRatio,
-        apiKey,
       });
       return response.json();
     },
@@ -1749,21 +1505,17 @@ export default function Home() {
   });
 
   const generateScenePromptMutation = useMutation({
-    mutationFn: async ({ sceneId, script, imageStyle, characterNationality, customStylePrompt, apiKey }: { 
+    mutationFn: async ({ sceneId, script, imageStyle, characterNationality }: { 
       sceneId: string; 
       script: string; 
       imageStyle: ImageStyle;
       characterNationality: CharacterNationality;
-      customStylePrompt?: string;
-      apiKey: string;
     }) => {
       const response = await apiRequest("POST", "/api/generate-scene-prompt", {
         script,
         characters,
         imageStyle,
         characterNationality,
-        customStylePrompt: imageStyle === "custom" ? customStylePrompt : undefined,
-        apiKey,
       });
       return { ...await response.json(), sceneId };
     },
@@ -1794,21 +1546,18 @@ export default function Home() {
       sceneId, 
       prompt, 
       aspectRatio,
-      characterReferences,
-      apiKey
+      characterReferences 
     }: { 
       sceneId: string; 
       prompt: string; 
       aspectRatio: AspectRatio;
       characterReferences: CharacterReference[];
-      apiKey: string;
     }) => {
       const response = await apiRequest("POST", "/api/generate-image", {
         prompt,
         sceneId,
         aspectRatio,
         characterReferences,
-        apiKey,
       });
       return { ...await response.json(), sceneId };
     },
@@ -1858,7 +1607,6 @@ export default function Home() {
         editInstruction,
         characterId,
         aspectRatio,
-        apiKey: geminiApiKey,
       });
       return response.json();
     },
@@ -1908,7 +1656,6 @@ export default function Home() {
         editInstruction,
         sceneId,
         aspectRatio,
-        apiKey: geminiApiKey,
       });
       return { ...await response.json(), sceneId };
     },
@@ -1941,38 +1688,6 @@ export default function Home() {
     },
   });
 
-  const generateTTSMutation = useMutation({
-    mutationFn: async ({ sceneId, text }: { sceneId: string; text: string }) => {
-      const response = await apiRequest("POST", "/api/generate-tts", {
-        sceneId,
-        text,
-        apiKey: ttsApiKey,
-        voiceName: ttsVoice,
-      });
-      return await response.json();
-    },
-    onSuccess: (data: { audioUrl: string; sceneId: string }) => {
-      setScenes((prev) =>
-        prev.map((s) =>
-          s.id === data.sceneId
-            ? { ...s, generatedAudioUrl: data.audioUrl }
-            : s
-        )
-      );
-      toast({
-        title: "음성 생성 완료",
-        description: "TTS 음성이 생성되었습니다.",
-      });
-    },
-    onError: (error: Error) => {
-      toast({
-        title: "음성 생성 실패",
-        description: error.message,
-        variant: "destructive",
-      });
-    },
-  });
-
   const handleAnalyzeScript = () => {
     if (!mainScript.trim()) {
       toast({
@@ -1982,30 +1697,10 @@ export default function Home() {
       });
       return;
     }
-    
-    // When skipping character generation, go directly to scene splitting without extracting characters
-    if (skipCharacterGeneration) {
-      setCharacters([]); // Clear any existing characters
-      toast({
-        title: "장면 분할 시작",
-        description: "캐릭터 추출을 건너뛰고 장면 분할을 진행합니다.",
-      });
-      splitScriptMutation.mutate({
-        script: mainScript,
-        characterNames: [],
-        characterData: [],
-        apiKey: geminiApiKey,
-        desiredSceneCount,
-      });
-      return;
-    }
-    
     analyzeScriptMutation.mutate({
       script: mainScript,
       imageStyle: projectSettings.imageStyle,
       characterNationality: projectSettings.characterNationality,
-      customStylePrompt,
-      apiKey: geminiApiKey,
     });
   };
 
@@ -2019,7 +1714,6 @@ export default function Home() {
       characterId: character.id,
       prompt: character.imagePrompt,
       aspectRatio,
-      apiKey: geminiApiKey,
     });
   };
 
@@ -2183,109 +1877,6 @@ export default function Home() {
     });
   };
 
-  const handleSplitScene = (sceneId: string, cursorPosition: number) => {
-    const currentSceneIndex = scenes.findIndex((s) => s.id === sceneId);
-    if (currentSceneIndex === -1) return;
-    
-    const currentScene = scenes[currentSceneIndex];
-    const script = currentScene.script;
-    
-    if (script.length < 20) {
-      toast({
-        title: "분할 불가",
-        description: "스크립트가 너무 짧아서 분할할 수 없습니다.",
-        variant: "destructive",
-      });
-      return;
-    }
-    
-    // Use cursor position directly
-    let splitPoint = cursorPosition;
-    
-    // Fallback to midpoint if cursor is at start or end
-    if (splitPoint <= 0 || splitPoint >= script.length) {
-      splitPoint = Math.floor(script.length / 2);
-    }
-    
-    const firstHalf = script.substring(0, splitPoint).trim();
-    const secondHalf = script.substring(splitPoint).trim();
-    
-    if (!firstHalf || !secondHalf) {
-      toast({
-        title: "분할 불가",
-        description: "커서를 스크립트 중간에 위치시키고 분할해주세요.",
-        variant: "destructive",
-      });
-      return;
-    }
-    
-    setScenes((prev) => {
-      const sceneIndex = prev.findIndex((s) => s.id === sceneId);
-      if (sceneIndex === -1) return prev;
-      
-      const scene = prev[sceneIndex];
-      
-      const newScene: Scene = {
-        id: `scene_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
-        index: sceneIndex + 1,
-        script: secondHalf,
-        characterIds: [...scene.characterIds],
-        status: "pending" as const,
-      };
-      
-      const updatedCurrentScene = {
-        ...scene,
-        script: firstHalf,
-        status: "pending" as const,
-        imagePrompt: undefined,
-        generatedImageUrl: undefined,
-      };
-      
-      const newScenes = [...prev];
-      newScenes[sceneIndex] = updatedCurrentScene;
-      newScenes.splice(sceneIndex + 1, 0, newScene);
-      
-      return newScenes.map((s, idx) => ({ ...s, index: idx }));
-    });
-    
-    toast({
-      title: "장면 분할됨",
-      description: "장면이 두 개로 분할되었습니다.",
-    });
-  };
-
-  const handleMergeScenes = (sceneId: string) => {
-    setScenes((prev) => {
-      const sceneIndex = prev.findIndex((s) => s.id === sceneId);
-      if (sceneIndex === -1 || sceneIndex >= prev.length - 1) return prev;
-      
-      const currentScene = prev[sceneIndex];
-      const nextScene = prev[sceneIndex + 1];
-      
-      const mergedScript = `${currentScene.script}\n\n${nextScene.script}`.trim();
-      const mergedCharacterIds = Array.from(new Set([...currentScene.characterIds, ...nextScene.characterIds]));
-      
-      const mergedScene: Scene = {
-        ...currentScene,
-        script: mergedScript,
-        characterIds: mergedCharacterIds,
-        status: mergedScript ? "pending" as const : "empty" as const,
-        imagePrompt: undefined,
-        generatedImageUrl: undefined,
-      };
-      
-      const newScenes = prev.filter((s) => s.id !== nextScene.id);
-      const updatedSceneIndex = newScenes.findIndex((s) => s.id === sceneId);
-      newScenes[updatedSceneIndex] = mergedScene;
-      
-      return newScenes.map((s, idx) => ({ ...s, index: idx }));
-    });
-    toast({
-      title: "장면 합치기 완료",
-      description: "두 장면이 하나로 합쳐졌습니다.",
-    });
-  };
-
   const handleGenerateScenePrompt = (scene: Scene) => {
     if (!scene.script.trim()) {
       toast({
@@ -2300,8 +1891,6 @@ export default function Home() {
       imageStyle: projectSettings.imageStyle,
       characterNationality: projectSettings.characterNationality,
       script: scene.script,
-      customStylePrompt,
-      apiKey: geminiApiKey,
     });
   };
 
@@ -2335,7 +1924,6 @@ export default function Home() {
       prompt: scene.imagePrompt,
       aspectRatio: globalSceneAspectRatio,
       characterReferences,
-      apiKey: geminiApiKey,
     });
   };
 
@@ -2375,8 +1963,6 @@ export default function Home() {
           characters,
           imageStyle: projectSettings.imageStyle,
           characterNationality: projectSettings.characterNationality,
-          customStylePrompt: projectSettings.imageStyle === "custom" ? customStylePrompt : undefined,
-          apiKey: geminiApiKey,
         });
         const promptData = await promptResponse.json();
 
@@ -2411,7 +1997,6 @@ export default function Home() {
           prompt: promptData.prompt,
           aspectRatio: globalSceneAspectRatio,
           characterReferences,
-          apiKey: geminiApiKey,
         });
         const imageData = await imageResponse.json();
 
@@ -2452,9 +2037,7 @@ export default function Home() {
     }
   };
 
-  const canProceedToStage2 = skipCharacterGeneration 
-    ? scenes.length > 0  // When skipping characters, can proceed once scenes are split
-    : characters.some((c) => c.status === "completed");
+  const canProceedToStage2 = characters.some((c) => c.status === "completed");
   const completedCharacters = characters.filter((c) => c.status === "completed").length;
   const completedScenes = scenes.filter((s) => s.status === "completed").length;
 
@@ -2524,16 +2107,6 @@ export default function Home() {
             <ProjectSettingsPanel 
               settings={projectSettings}
               onSettingsChange={handleSettingsChange}
-              customStylePrompt={customStylePrompt}
-              onCustomStylePromptChange={setCustomStylePrompt}
-              geminiApiKey={geminiApiKey}
-              onGeminiApiKeyChange={setGeminiApiKey}
-              ttsApiKey={ttsApiKey}
-              onTtsApiKeyChange={setTtsApiKey}
-              ttsVoice={ttsVoice}
-              onTtsVoiceChange={setTtsVoice}
-              skipCharacterGeneration={skipCharacterGeneration}
-              onSkipCharacterGenerationChange={setSkipCharacterGeneration}
             />
 
             <Card>
@@ -2551,33 +2124,10 @@ export default function Home() {
                   onChange={(e) => setMainScript(e.target.value)}
                   data-testid="textarea-main-script"
                 />
-                <div className="flex items-center justify-between gap-4 flex-wrap">
-                  <div className="flex items-center gap-4">
-                    <span className="text-sm text-muted-foreground" data-testid="text-script-length">
-                      {mainScript.length.toLocaleString()} 자
-                    </span>
-                    <div className="flex items-center gap-2">
-                      <label className="text-sm text-muted-foreground whitespace-nowrap">
-                        장면 수:
-                      </label>
-                      <input
-                        type="number"
-                        min="1"
-                        max="200"
-                        placeholder="자동"
-                        className="w-20 h-9 px-2 text-sm border rounded-md bg-background"
-                        value={desiredSceneCount || ""}
-                        onChange={(e) => {
-                          const value = e.target.value;
-                          setDesiredSceneCount(value ? parseInt(value, 10) : undefined);
-                        }}
-                        data-testid="input-desired-scene-count"
-                      />
-                      <span className="text-xs text-muted-foreground">
-                        (비워두면 자동 분할)
-                      </span>
-                    </div>
-                  </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-sm text-muted-foreground" data-testid="text-script-length">
+                    {mainScript.length.toLocaleString()} 자
+                  </span>
                   <Button
                     onClick={handleAnalyzeScript}
                     disabled={analyzeScriptMutation.isPending || splitScriptMutation.isPending || !mainScript.trim()}
@@ -2604,39 +2154,7 @@ export default function Home() {
               </CardContent>
             </Card>
 
-            {/* Show scene info when skip character generation is enabled */}
-            {skipCharacterGeneration && scenes.length > 0 && (
-              <div className="space-y-4">
-                <Card>
-                  <CardHeader className="pb-3">
-                    <CardTitle className="flex items-center gap-2 text-base">
-                      <Film className="h-5 w-5" />
-                      장면 분할 완료 ({scenes.length}개 장면)
-                    </CardTitle>
-                    <p className="text-sm text-muted-foreground">
-                      캐릭터 추출을 건너뛰고 장면 생성으로 진행합니다. 
-                      공통 스타일 프롬프트에 포함된 캐릭터 스타일이 적용됩니다.
-                    </p>
-                  </CardHeader>
-                </Card>
-
-                {canProceedToStage2 && (
-                  <div className="flex justify-center pt-4">
-                    <Button
-                      size="lg"
-                      onClick={() => setStage("scene-generation")}
-                      data-testid="button-proceed-stage-2-skip"
-                    >
-                      <Film className="mr-2 h-4 w-4" />
-                      2단계로 진행하기
-                      <ChevronRight className="ml-2 h-4 w-4" />
-                    </Button>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {characters.length > 0 && !skipCharacterGeneration && (
+            {characters.length > 0 && (
               <div className="space-y-4">
                 <div className="flex items-center justify-between gap-2 flex-wrap">
                   <div className="flex items-center gap-4">
@@ -2754,7 +2272,7 @@ export default function Home() {
                             handleGenerateCharacterImage(character, globalCharacterAspectRatio);
                           });
                       }}
-                      disabled={skipCharacterGeneration || characters.every((c) => c.status === "generating" || c.status === "completed")}
+                      disabled={characters.every((c) => c.status === "generating" || c.status === "completed")}
                       data-testid="button-generate-all-characters"
                     >
                       <ImageIcon className="mr-2 h-4 w-4" />
@@ -2779,7 +2297,6 @@ export default function Home() {
                       onDelete={() => handleDeleteCharacter(character.id)}
                       isEditing={editCharacterImageMutation.isPending && editCharacterImageMutation.variables?.characterId === character.id}
                       isUploading={uploadCharacterImageMutation.isPending && uploadCharacterImageMutation.variables?.characterId === character.id}
-                      skipImageGeneration={skipCharacterGeneration}
                     />
                   ))}
                 </div>
@@ -2877,27 +2394,14 @@ export default function Home() {
                         onEditImage={(instruction) => handleEditSceneImage(scene, instruction, globalSceneAspectRatio)}
                         onCharacterChange={(characterIds) => handleSceneCharacterChange(scene.id, characterIds)}
                         onDelete={() => handleDeleteScene(scene.id)}
-                        onSplit={(cursorPosition) => handleSplitScene(scene.id, cursorPosition)}
-                        onMergeWithNext={() => handleMergeScenes(scene.id)}
-                        onGenerateTTS={() => generateTTSMutation.mutate({ sceneId: scene.id, text: scene.script })}
-                        onGenerateVideo={() => {
-                          toast({
-                            title: "영상 생성",
-                            description: "외부 영상 생성 API가 곧 연동됩니다.",
-                          });
-                        }}
                         isEditing={editSceneImageMutation.isPending && editSceneImageMutation.variables?.sceneId === scene.id}
-                        isGeneratingTTS={generateTTSMutation.isPending && generateTTSMutation.variables?.sceneId === scene.id}
-                        skipCharacterReference={skipCharacterGeneration}
-                        isLastScene={scene.index === scenes.length - 1}
-                        hasTtsApiKey={!!ttsApiKey}
                       />
                     ))}
                   </div>
                 </ScrollArea>
               </div>
 
-              {!skipCharacterGeneration && <CharacterSidebar characters={characters} />}
+              <CharacterSidebar characters={characters} />
             </div>
           </TabsContent>
         </Tabs>
