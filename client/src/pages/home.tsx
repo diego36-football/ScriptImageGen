@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
+import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -34,7 +35,10 @@ import {
   Minus,
   DollarSign,
   TrendingUp,
-  Wand2
+  Wand2,
+  Key,
+  Eye,
+  EyeOff
 } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import type { 
@@ -1341,6 +1345,10 @@ export default function Home() {
   const [newCharacterPrompt, setNewCharacterPrompt] = useState("");
   const [isBatchGenerating, setIsBatchGenerating] = useState(false);
   const [batchProgress, setBatchProgress] = useState({ current: 0, total: 0, phase: "" as "prompt" | "image" | "" });
+  const [isApiKeyDialogOpen, setIsApiKeyDialogOpen] = useState(false);
+  const [newApiKey, setNewApiKey] = useState("");
+  const [showApiKey, setShowApiKey] = useState(false);
+  const [apiKeyStatus, setApiKeyStatus] = useState<{ hasKey: boolean; maskedKey: string }>({ hasKey: false, maskedKey: "" });
 
   const handleSettingsChange = (newSettings: Partial<ProjectSettings>) => {
     setProjectSettings((prev) => ({ ...prev, ...newSettings }));
@@ -1348,6 +1356,46 @@ export default function Home() {
       setGlobalSceneAspectRatio(newSettings.aspectRatio);
     }
   };
+
+  const fetchApiKeyStatus = async () => {
+    try {
+      const response = await fetch("/api/api-key/status", { credentials: "include" });
+      if (response.ok) {
+        const data = await response.json();
+        setApiKeyStatus(data);
+      }
+    } catch (e) {
+      // ignore
+    }
+  };
+
+  useEffect(() => {
+    fetchApiKeyStatus();
+  }, []);
+
+  const updateApiKeyMutation = useMutation({
+    mutationFn: async (apiKey: string) => {
+      const response = await apiRequest("POST", "/api/api-key/update", { apiKey });
+      return response.json();
+    },
+    onSuccess: (data: { success: boolean; maskedKey: string }) => {
+      setApiKeyStatus({ hasKey: true, maskedKey: data.maskedKey });
+      setIsApiKeyDialogOpen(false);
+      setNewApiKey("");
+      setShowApiKey(false);
+      toast({
+        title: "API 키 변경 완료",
+        description: "Gemini API 키가 업데이트되었습니다.",
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "API 키 변경 실패",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
 
   const splitScriptMutation = useMutation({
     mutationFn: async ({ script, characterNames, characterData }: { script: string; characterNames: string[]; characterData: Character[] }) => {
@@ -2104,6 +2152,92 @@ export default function Home() {
           </TabsList>
 
           <TabsContent value="character-setup" className="space-y-8">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                <Key className="h-4 w-4" />
+                <span>Gemini API 키:</span>
+                {apiKeyStatus.hasKey ? (
+                  <Badge variant="secondary" data-testid="badge-api-key-status">
+                    {apiKeyStatus.maskedKey}
+                  </Badge>
+                ) : (
+                  <Badge variant="destructive" data-testid="badge-api-key-missing">
+                    미설정
+                  </Badge>
+                )}
+              </div>
+              <Dialog open={isApiKeyDialogOpen} onOpenChange={(open) => {
+                setIsApiKeyDialogOpen(open);
+                if (!open) {
+                  setNewApiKey("");
+                  setShowApiKey(false);
+                }
+              }}>
+                <DialogTrigger asChild>
+                  <Button variant="outline" size="sm" data-testid="button-change-api-key">
+                    <Key className="mr-2 h-4 w-4" />
+                    API 키 변경
+                  </Button>
+                </DialogTrigger>
+                <DialogContent className="max-w-md">
+                  <DialogHeader>
+                    <DialogTitle className="flex items-center gap-2">
+                      <Key className="h-5 w-5" />
+                      Gemini API 키 변경
+                    </DialogTitle>
+                  </DialogHeader>
+                  <div className="space-y-4">
+                    {apiKeyStatus.hasKey && (
+                      <div className="rounded-lg border bg-muted/50 p-3">
+                        <p className="text-sm text-muted-foreground">
+                          현재 키: <span className="font-mono">{apiKeyStatus.maskedKey}</span>
+                        </p>
+                      </div>
+                    )}
+                    <div className="relative">
+                      <Input
+                        type={showApiKey ? "text" : "password"}
+                        value={newApiKey}
+                        onChange={(e) => setNewApiKey(e.target.value)}
+                        placeholder="새 API 키를 입력하세요"
+                        className="pr-10"
+                        data-testid="input-new-api-key"
+                      />
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="absolute right-0 top-0"
+                        onClick={() => setShowApiKey(!showApiKey)}
+                        data-testid="button-toggle-api-key-visibility"
+                      >
+                        {showApiKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                      </Button>
+                    </div>
+                  </div>
+                  <DialogFooter>
+                    <Button variant="outline" onClick={() => setIsApiKeyDialogOpen(false)}>
+                      취소
+                    </Button>
+                    <Button 
+                      onClick={() => updateApiKeyMutation.mutate(newApiKey)}
+                      disabled={!newApiKey.trim() || updateApiKeyMutation.isPending}
+                      data-testid="button-confirm-api-key"
+                    >
+                      {updateApiKeyMutation.isPending ? (
+                        <>
+                          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                          변경중...
+                        </>
+                      ) : (
+                        "변경"
+                      )}
+                    </Button>
+                  </DialogFooter>
+                </DialogContent>
+              </Dialog>
+            </div>
+
             <ProjectSettingsPanel 
               settings={projectSettings}
               onSettingsChange={handleSettingsChange}

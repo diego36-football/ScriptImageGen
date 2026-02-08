@@ -3,7 +3,22 @@ import * as fs from "fs";
 import * as path from "path";
 import type { Character, CharacterReference, ImageStyle, CharacterNationality } from "@shared/schema";
 
-const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY || "" });
+let ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY || "" });
+
+export function updateApiKey(newKey: string) {
+  ai = new GoogleGenAI({ apiKey: newKey });
+  process.env.GEMINI_API_KEY = newKey;
+}
+
+export function hasApiKey(): boolean {
+  return !!(process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY.length > 0);
+}
+
+export function getMaskedApiKey(): string {
+  const key = process.env.GEMINI_API_KEY || "";
+  if (key.length <= 8) return key ? "****" : "";
+  return key.substring(0, 4) + "****" + key.substring(key.length - 4);
+}
 
 const IMAGE_STYLE_LABELS: Record<ImageStyle, string> = {
   "photorealistic": "Photorealistic",

@@ -10,6 +10,9 @@ import {
   generateImage,
   editImage,
   splitScriptIntoScenes,
+  updateApiKey,
+  hasApiKey,
+  getMaskedApiKey,
   type AspectRatio
 } from "./gemini";
 import { 
@@ -103,6 +106,25 @@ export async function registerRoutes(
 
   app.get("/api/auth/check", (req, res) => {
     res.json({ isAuthenticated: !!req.session?.isAuthenticated });
+  });
+
+  app.get("/api/api-key/status", requireAuth, (req, res) => {
+    res.json({ 
+      hasKey: hasApiKey(), 
+      maskedKey: getMaskedApiKey() 
+    });
+  });
+
+  app.post("/api/api-key/update", requireAuth, (req, res) => {
+    const { apiKey } = req.body;
+    if (!apiKey || typeof apiKey !== "string" || apiKey.trim().length === 0) {
+      return res.status(400).json({ error: "API 키를 입력해주세요" });
+    }
+    updateApiKey(apiKey.trim());
+    res.json({ 
+      success: true, 
+      maskedKey: getMaskedApiKey() 
+    });
   });
 
   app.post("/api/upload-character-image", requireAuth, (req, res) => {
